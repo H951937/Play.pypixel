@@ -1,0 +1,6 @@
+{
+  "name": "Pypixel — Pixel Soccer & Mini-Games",
+  "description": "A top-down pixel-art Hypixel-style mini-game server dedicated to soccer, duels, one net, 20-stadium open world, BedWars, and SkyWars.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

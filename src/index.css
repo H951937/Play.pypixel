@@ -1,0 +1,226 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+    background-color: #0e141b;
+    color: #f1f5f9;
+  }
+
+  canvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    touch-action: none;
+    display: block;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.font-pixel {
+  font-family: 'Silkscreen', 'Cairo', monospace;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Minecraft-inspired crisp 2px pixel bevels without rounded AI-slop */
+.mc-panel {
+  background-color: #1f242d;
+  border: 2px solid #0b0e13;
+  box-shadow:
+    inset 2px 2px 0px #3a4252,
+    inset -2px -2px 0px #12151c,
+    0 6px 0 rgba(0, 0, 0, 0.45);
+}
+
+.mc-slot {
+  background-color: #8b8b8b;
+  border: 2px solid #373737;
+  box-shadow:
+    inset 2px 2px 0px #373737,
+    inset -2px -2px 0px #ffffff;
+}
+
+.mc-slot:hover {
+  background-color: #a6a6a6;
+}
+
+.mc-btn {
+  background-color: #546e48;
+  border: 2px solid #162013;
+  box-shadow:
+    inset 2px 2px 0px #7ea66b,
+    inset -2px -2px 0px #34472c;
+  transition: transform 80ms ease, filter 120ms ease;
+}
+
+.mc-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.mc-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.mc-btn-secondary {
+  background-color: #4a5260;
+  border: 2px solid #151921;
+  box-shadow:
+    inset 2px 2px 0px #6d778a,
+    inset -2px -2px 0px #2e343e;
+  transition: transform 80ms ease, filter 120ms ease;
+}
+
+.mc-btn-secondary:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.mc-btn-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.mc-btn-gold {
+  background-color: #c98a1c;
+  border: 2px solid #402906;
+  box-shadow:
+    inset 2px 2px 0px #f0b849,
+    inset -2px -2px 0px #8c5d0c;
+  transition: transform 80ms ease, filter 120ms ease;
+}
+
+.mc-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.mc-btn-gold:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+@keyframes lineupPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.65);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -53%) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes ppIntroBadge {
+  0% {
+    opacity: 0;
+    transform: scale(0.68) translateY(14px);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ppIntroP1 {
+  0% {
+    opacity: 0;
+    transform: translateX(-28px) scale(0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes ppIntroP2 {
+  0% {
+    opacity: 0;
+    transform: translateX(28px) scale(0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes ppIntroRing {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  45% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes ppIntroSweep {
+  0% {
+    transform: translateX(-100%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(380%) skewX(-22deg);
+  }
+}
+
+@keyframes ppIntroBar {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.pp-intro-badge {
+  animation: ppIntroBadge 0.65s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.pp-intro-p1 {
+  animation: ppIntroP1 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) 0.12s both;
+}
+
+.pp-intro-p2 {
+  animation: ppIntroP2 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) 0.24s both;
+}
+
+.pp-intro-ring {
+  animation: ppIntroRing 1.5s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+}
+
+.pp-intro-sweep {
+  animation: ppIntroSweep 0.85s ease-in-out 0.65s both;
+}
+
+.pp-intro-bar {
+  transform-origin: left center;
+  animation: ppIntroBar 1.6s cubic-bezier(0.25, 0.85, 0.35, 1) 0.1s both;
+}
+

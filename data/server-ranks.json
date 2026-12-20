@@ -1,0 +1,10 @@
+{
+  "customRanks": {},
+  "accounts": {
+    "u:h95": {
+      "rankId": "owner",
+      "isOp": true,
+      "muted": false
+    }
+  }
+}
