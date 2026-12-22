@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isHexColor(val) {
+      return val is string && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidIntRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isValidPlayerProfile(userId, data) {
+      return data.keys().hasOnly([
+          'id',
+          'username',
+          'displayName',
+          'color',
+          'kit',
+          'hat',
+          'skinColor',
+          'hairStyle',
+          'hairColor',
+          'number',
+          'coins',
+          'wins',
+          'goals',
+          'kills',
+          'matchesPlayed',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'id',
+          'username',
+          'displayName',
+          'color',
+          'kit',
+          'hat',
+          'skinColor',
+          'hairStyle',
+          'hairColor',
+          'number',
+          'coins',
+          'wins',
+          'goals',
+          'kills',
+          'matchesPlayed'
+        ])
+        && data.id == userId
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 32
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 16
+        && isHexColor(data.color)
+        && data.kit is string && data.kit.size() >= 1 && data.kit.size() <= 48
+        && data.hat is string && data.hat.size() >= 1 && data.hat.size() <= 32
+        && isHexColor(data.skinColor)
+        && data.hairStyle is string && data.hairStyle.size() >= 1 && data.hairStyle.size() <= 32
+        && isHexColor(data.hairColor)
+        && isValidIntRange(data.number, 1, 99)
+        && isValidIntRange(data.coins, 0, 100000000)
+        && isValidIntRange(data.wins, 0, 1000000)
+        && isValidIntRange(data.goals, 0, 10000000)
+        && isValidIntRange(data.kills, 0, 10000000)
+        && isValidIntRange(data.matchesPlayed, 0, 10000000)
+        && (!('updatedAt' in data) || (data.updatedAt is int && data.updatedAt >= 0));
+    }
+
+    // Each signed-in player can only read/create/update their own profile.
+    // Server ranks (isOp/rank) and passwords are never stored here.
+    match /players/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidPlayerProfile(userId, request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidPlayerProfile(userId, request.resource.data)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if false;
+    }
+  }
+}

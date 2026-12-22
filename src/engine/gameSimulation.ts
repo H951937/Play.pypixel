@@ -29,8 +29,6 @@ import type {
   SoundEventKind,
   StadiumInfo,
   TeamId,
-  TwentyFiveState,
-  TwentyFiveTrickId,
   WorldBlock,
 } from '../types/game.ts';
 import { EMOTE_BY_ID } from './emotes.ts';
@@ -87,9 +85,9 @@ export const MODE_META: Record<GameModeId, ModeMeta> = {
   SKYWARS_DUO: { minPlayers: 2, maxPlayers: 8, matchDuration: 240, hasWaitingLobby: true, isDuelQueue: false },
   SKYWARS_TRIPLE: { minPlayers: 2, maxPlayers: 12, matchDuration: 240, hasWaitingLobby: true, isDuelQueue: false },
   SKYWARS_SQUAD: { minPlayers: 2, maxPlayers: 16, matchDuration: 240, hasWaitingLobby: true, isDuelQueue: false },
-  TWENTY_FIVE: { minPlayers: 2, maxPlayers: 10, matchDuration: 0, hasWaitingLobby: true, isDuelQueue: false },
   BALL_TAG: { minPlayers: 3, maxPlayers: 12, matchDuration: 0, hasWaitingLobby: true, isDuelQueue: false },
   BRAIN_QUIZ: { minPlayers: 2, maxPlayers: 16, matchDuration: 0, hasWaitingLobby: true, isDuelQueue: false },
+  PY_BASKET: { minPlayers: 2, maxPlayers: 10, matchDuration: 150, hasWaitingLobby: true, isDuelQueue: false },
 };
 
 const EMPTY_INPUT: InputState = {
@@ -134,7 +132,6 @@ export class GameSimulation {
   public winnerName: string | null = null;
   public winnerId: string | null = null;
   public pyArena: PyArenaState | null = null;
-  public twentyFive: TwentyFiveState | null = null;
   public ballTag: BallTagState | null = null;
   public brainQuiz: BrainQuizState | null = null;
   private quizDeck: BrainQuizQuestion[] = [];
@@ -249,9 +246,9 @@ export class GameSimulation {
     if (npcId === 'POTATOLIGA') {
       return sumMode('POTATOLIGA_PYARENA');
     }
-    if (npcId === 'TWENTY_FIVE') return sumMode('TWENTY_FIVE');
     if (npcId === 'BALL_TAG') return sumMode('BALL_TAG');
     if (npcId === 'BRAIN_QUIZ') return sumMode('BRAIN_QUIZ');
+    if (npcId === 'PY_BASKET') return sumMode('PY_BASKET');
     return (
       sumMode('SKYWARS_SOLO') +
       sumMode('SKYWARS_DUO') +
@@ -301,7 +298,6 @@ export class GameSimulation {
     this.winnerName = null;
     this.winnerId = null;
     this.pyArena = mode === 'POTATOLIGA_PYARENA' ? createDefaultPyArenaState() : null;
-    this.twentyFive = null;
     this.ballTag = null;
     this.brainQuiz = null;
     this.quizDeck = [];
@@ -514,31 +510,6 @@ export class GameSimulation {
       this.mode !== 'OPEN_WORLD' &&
       this.mode !== 'POTATOLIGA_PYARENA'
     ) {
-      if (this.mode === 'TWENTY_FIVE' && this.twentyFive) {
-        if (this.players.length < 2) {
-          const champ = this.players[0];
-          this.phase = 'ENDED';
-          this.winnerId = champ?.id ?? null;
-          this.winnerName = champ?.name ?? null;
-          this.winnerTeam = champ?.team ?? 'ffa';
-          this.pendingSounds.push('whistle');
-          if (champ && !this.rewardsGranted) {
-            this.rewardsGranted = true;
-            this.pendingRewards.push({
-              playerId: champ.id,
-              coins: 45,
-              win: true,
-              goals: champ.goals,
-              kills: 0,
-            });
-          }
-          return;
-        }
-        if (existing?.id === this.twentyFive.keeperId) {
-          this.assignTwentyFiveKeeper(this.players.find((pl) => pl.id !== existing.id)?.id);
-        }
-        return;
-      }
       if (this.mode === 'BALL_TAG' && this.ballTag) {
         this.ballTag.shooterIds = this.ballTag.shooterIds.filter((id) => id !== playerId);
         this.ballTag.aliveRunnerIds = this.ballTag.aliveRunnerIds.filter((id) => id !== playerId);
@@ -784,18 +755,6 @@ export class GameSimulation {
     this.winnerName = null;
     this.winnerId = null;
 
-    if (this.mode === 'TWENTY_FIVE') {
-      this.initTwentyFiveMode();
-      if (this.balls[0]) {
-        this.balls[0].x = this.world.width / 2;
-        this.balls[0].y = 430;
-        this.balls[0].vx = 0;
-        this.balls[0].vy = 0;
-        this.balls[0].lastTouchId = null;
-      }
-      this.pendingSounds.push('whistle');
-      return;
-    }
     if (this.mode === 'BALL_TAG') {
       this.initBallTagMode();
       return;
@@ -916,7 +875,6 @@ export class GameSimulation {
     this.winnerId = null;
     this.winnerName = null;
     this.winnerTeam = null;
-    this.twentyFive = null;
     this.ballTag = null;
     this.brainQuiz = null;
     for (const p of this.players) {
@@ -925,7 +883,7 @@ export class GameSimulation {
       p.goals = 0;
       p.kills = 0;
     }
-    if (this.mode === 'TWENTY_FIVE' || this.mode === 'BALL_TAG' || this.mode === 'BRAIN_QUIZ') {
+    if (this.mode === 'BALL_TAG' || this.mode === 'BRAIN_QUIZ') {
       if (this.players.length < MODE_META[this.mode].minPlayers) {
         this.phase = 'WAITING';
         this.waitCountdown = 5;
@@ -952,7 +910,6 @@ export class GameSimulation {
     if (
       mode === 'LOBBY' ||
       mode === 'ONE_NET_SOLO' ||
-      mode === 'TWENTY_FIVE' ||
       mode === 'BALL_TAG' ||
       mode === 'BRAIN_QUIZ'
     ) {
@@ -1137,11 +1094,7 @@ export class GameSimulation {
       }
     }
 
-    if (this.mode === 'TWENTY_FIVE' && this.twentyFive) {
-      if (this.twentyFive.trickCooldown > 0) {
-        this.twentyFive.trickCooldown = Math.max(0, this.twentyFive.trickCooldown - dt);
-      }
-    } else if (this.mode === 'BALL_TAG') {
+    if (this.mode === 'BALL_TAG') {
       this.stepBallTagLogic(dt);
     } else if (this.mode === 'BRAIN_QUIZ') {
       this.stepBrainQuizLogic(dt);
@@ -1288,10 +1241,17 @@ export class GameSimulation {
     p.x = Math.max(margin, Math.min(this.world.width - margin, p.x));
     p.y = Math.max(margin, Math.min(this.world.height - margin, p.y));
 
-    if ((this.mode.startsWith('ONE_NET') || this.mode === 'TWENTY_FIVE') && p.isKeeper && this.world.oneNetGoal) {
+    if (this.mode.startsWith('ONE_NET') && p.isKeeper && this.world.oneNetGoal) {
       const g = this.world.oneNetGoal;
       p.x = Math.max(g.x - 16, Math.min(g.x + g.w + 16, p.x));
       p.y = Math.max(g.y + g.h + 12, Math.min(g.y + g.h + 112, p.y));
+    }
+
+    if (this.mode === 'PY_BASKET' && this.world.basketballCourtBounds) {
+      const bc = this.world.basketballCourtBounds;
+      const apron = 24;
+      p.x = Math.max(bc.x - apron, Math.min(bc.x + bc.w + apron, p.x));
+      p.y = Math.max(bc.y - apron, Math.min(bc.y + bc.h + apron, p.y));
     }
 
     if (this.mode === 'BALL_TAG' && this.ballTag) {
@@ -1470,15 +1430,14 @@ export class GameSimulation {
             ball.vy = dirY * power + p.vy * 0.35;
             ball.lastTouchId = p.id;
             ball.lastTouchTeam = p.team;
+            ball.shotFromX = p.x;
+            ball.shotFromY = p.y;
             ball.squash = 0.25 + charge * 0.25;
             ball.trickDamage = undefined;
             ball.ballTrailColor = undefined;
             ball.trickLabel = undefined;
             ball.trickTimer = 0;
 
-            if (this.mode === 'TWENTY_FIVE' && this.twentyFive && !p.isKeeper) {
-              this.twentyFive.shotInFlightBy = p.id;
-            }
             if (this.mode === 'BALL_TAG' && this.ballTag) {
               if (this.ballTag.shooterIds.includes(p.id)) {
                 ball.isTagShot = true;
@@ -1874,26 +1833,6 @@ export class GameSimulation {
               continue;
             }
 
-            // In TWENTY_FIVE, if keeper cleanly intercepts/blocks a live shot by a shooter, rotate shooter into goal!
-            if (
-              this.mode === 'TWENTY_FIVE' &&
-              this.twentyFive &&
-              p.isKeeper &&
-              this.twentyFive.shotInFlightBy &&
-              this.twentyFive.shotInFlightBy !== p.id &&
-              Math.hypot(ball.vx, ball.vy) > 130
-            ) {
-              const shooterId = this.twentyFive.shotInFlightBy;
-              this.twentyFive.shotInFlightBy = null;
-              ball.trickDamage = undefined;
-              ball.ballTrailColor = undefined;
-              ball.trickTimer = 0;
-              ball.vx = -ball.vx * 0.45;
-              ball.vy = Math.abs(ball.vy) * 0.65 + 160;
-              this.rotateTwentyFiveKeeper(shooterId, 'تصدّي! دخول المرمى');
-              continue;
-            }
-
             const dist = Math.sqrt(distSq);
             const nx = dx / dist;
             const ny = dy / dist;
@@ -1906,9 +1845,6 @@ export class GameSimulation {
             ball.lastTouchId = p.id;
             ball.lastTouchTeam = p.team;
             ball.squash = 0.18;
-            if (this.mode === 'TWENTY_FIVE' && this.twentyFive && !p.isKeeper) {
-              this.twentyFive.shotInFlightBy = p.id;
-            }
           }
         }
       }
@@ -1952,45 +1888,6 @@ export class GameSimulation {
         ball.y = this.world.height - pad - ball.radius;
         ball.vy = -Math.abs(ball.vy) * 0.85;
         ball.isTagShot = false;
-      }
-      return;
-    }
-
-    if (this.mode === 'TWENTY_FIVE' && this.world.oneNetGoal && this.twentyFive) {
-      const g = this.world.oneNetGoal;
-      const wallPad = 48;
-      if (ball.y - ball.radius <= g.y + g.h && ball.x > g.x && ball.x < g.x + g.w) {
-        this.onTwentyFiveGoal(ball);
-        return;
-      }
-      if (ball.y - ball.radius < wallPad) {
-        // Missed wide above top line outside goalposts! Rotate shooter into goal
-        const missBy = this.twentyFive.shotInFlightBy || ball.lastTouchId;
-        if (missBy && missBy !== this.twentyFive.keeperId && Math.hypot(ball.vx, ball.vy) > 90) {
-          this.twentyFive.shotInFlightBy = null;
-          ball.trickDamage = undefined;
-          ball.ballTrailColor = undefined;
-          ball.trickTimer = 0;
-          ball.x = this.world.width / 2;
-          ball.y = 450;
-          ball.vx = 0;
-          ball.vy = 0;
-          this.rotateTwentyFiveKeeper(missBy, 'برا المرمى! دخول حارس');
-          return;
-        }
-        ball.y = wallPad + ball.radius;
-        ball.vy = Math.abs(ball.vy) * 0.8;
-      }
-      if (ball.x - ball.radius < wallPad) {
-        ball.x = wallPad + ball.radius;
-        ball.vx = Math.abs(ball.vx) * 0.82;
-      } else if (ball.x + ball.radius > this.world.width - wallPad) {
-        ball.x = this.world.width - wallPad - ball.radius;
-        ball.vx = -Math.abs(ball.vx) * 0.82;
-      }
-      if (ball.y + ball.radius > this.world.height - wallPad) {
-        ball.y = this.world.height - wallPad - ball.radius;
-        ball.vy = -Math.abs(ball.vy) * 0.82;
       }
       return;
     }
@@ -2222,6 +2119,74 @@ export class GameSimulation {
           ball.y = hoopY;
           ball.vx = -48;
           ball.vy = (Math.random() - 0.5) * 40;
+          return;
+        }
+      }
+      return;
+    }
+
+    // Dedicated PY-basket mode: big court boundaries + real +2 / +3 scoring (first to 21)
+    if (this.mode === 'PY_BASKET' && this.world.basketballCourtBounds) {
+      const bc = this.world.basketballCourtBounds;
+      const minX = bc.x - 14;
+      const maxX = bc.x + bc.w + 14;
+      const minY = bc.y - 14;
+      const maxY = bc.y + bc.h + 14;
+      if (ball.x - ball.radius < minX) {
+        ball.x = minX + ball.radius;
+        ball.vx = Math.abs(ball.vx) * 0.86;
+      } else if (ball.x + ball.radius > maxX) {
+        ball.x = maxX - ball.radius;
+        ball.vx = -Math.abs(ball.vx) * 0.86;
+      }
+      if (ball.y - ball.radius < minY) {
+        ball.y = minY + ball.radius;
+        ball.vy = Math.abs(ball.vy) * 0.86;
+      } else if (ball.y + ball.radius > maxY) {
+        ball.y = maxY - ball.radius;
+        ball.vy = -Math.abs(ball.vy) * 0.86;
+      }
+      const hoopY = bc.y + bc.h / 2;
+      const leftHoopX = bc.x + 42;
+      const rightHoopX = bc.x + bc.w - 42;
+      const speed = Math.hypot(ball.vx, ball.vy);
+      if (speed > 55) {
+        const hitLeft = Math.hypot(ball.x - leftHoopX, ball.y - hoopY) < 22;
+        const hitRight = Math.hypot(ball.x - rightHoopX, ball.y - hoopY) < 22;
+        if (hitLeft || hitRight) {
+          const hoopX = hitLeft ? leftHoopX : rightHoopX;
+          const scoringTeam: TeamId = hitLeft ? 'blue' : 'red';
+          const shotX = ball.shotFromX ?? ball.x;
+          const shotY = ball.shotFromY ?? ball.y;
+          const shotDist = Math.hypot(shotX - hoopX, shotY - hoopY);
+          const pts = shotDist >= 230 ? 3 : 2;
+          this.scores[scoringTeam] = (this.scores[scoringTeam] || 0) + pts;
+          const scorer = this.players.find((pl) => pl.id === ball.lastTouchId);
+          if (scorer) scorer.goals += pts;
+          const col = pts === 3 ? '#facc15' : TEAM_COLORS[scoringTeam];
+          this.triggerGoalCelebration(col, hoopX, hoopY, bc.x, bc.y, bc.w, bc.h);
+          this.pendingSounds.push('goal');
+          this.spawnParticles(hoopX, hoopY, pts === 3 ? '#facc15' : '#f97316', pts === 3 ? 28 : 18, 160);
+          this.shakeIntensity = Math.max(this.shakeIntensity, pts === 3 ? 6 : 4);
+          this.bannerText = scorer
+            ? `${pts === 3 ? '3PT! +3' : '+2!'} · ${scorer.name}`
+            : pts === 3
+            ? '3PT! +3'
+            : 'SWISH! +2';
+          this.bannerColor = col;
+          this.bannerTimer = 2.0;
+          ball.x = hoopX;
+          ball.y = hoopY;
+          ball.vx = 0;
+          ball.vy = 0;
+          ball.shotFromX = undefined;
+          ball.shotFromY = undefined;
+          if ((this.scores[scoringTeam] || 0) >= 21) {
+            this.finishMatchWithWinner(scoringTeam);
+          } else {
+            this.phase = 'GOAL_FREEZE';
+            this.goalFreezeTimer = 1.25;
+          }
           return;
         }
       }
@@ -3273,7 +3238,6 @@ export class GameSimulation {
       chests: this.chests.map((c) => ({ ...c })),
       stadiums: this.stadiums.map((s) => ({ ...s })),
       ...(this.pyArena ? { pyArena: this.pyArena } : {}),
-      ...(this.twentyFive ? { twentyFive: this.twentyFive } : {}),
       ...(this.ballTag ? { ballTag: this.ballTag } : {}),
       ...(this.brainQuiz ? { brainQuiz: this.brainQuiz } : {}),
       soundEvents: this.pendingSounds.splice(0),
@@ -3325,9 +3289,6 @@ export class GameSimulation {
         nextPy.exteriorScreen.imageDataUrl = this.pyArena.exteriorScreen.imageDataUrl;
       }
       this.pyArena = nextPy;
-    }
-    if (snap.twentyFive !== undefined) {
-      this.twentyFive = snap.twentyFive;
     }
     if (snap.ballTag !== undefined) {
       this.ballTag = snap.ballTag;
@@ -3884,23 +3845,6 @@ export class GameSimulation {
         });
       }
       scoreboardRows.push({ label: 'Kills', value: String(human?.kills ?? 0), color: '#facc15' });
-    } else if (this.mode === 'TWENTY_FIVE' && this.twentyFive) {
-      const keeper = this.playerById.get(this.twentyFive.keeperId);
-      scoreboardRows.push({
-        label: 'Keeper',
-        value: keeper ? `${keeper.name.slice(0, 8)} (${this.twentyFive.playerPoints[keeper.id] ?? 25})` : '-',
-        color: '#f59e0b',
-      });
-      const ranked = [...this.players]
-        .sort((a, b) => (this.twentyFive!.playerPoints[b.id] ?? 25) - (this.twentyFive!.playerPoints[a.id] ?? 25))
-        .slice(0, 4);
-      for (const pl of ranked) {
-        scoreboardRows.push({
-          label: pl.name.slice(0, 10),
-          value: String(this.twentyFive.playerPoints[pl.id] ?? 25),
-          color: pl.id === this.twentyFive.keeperId ? '#f97316' : pl.color,
-        });
-      }
     } else if (this.mode === 'BALL_TAG' && this.ballTag) {
       scoreboardRows.push({ label: 'Round', value: `#${this.ballTag.round}`, color: '#38bdf8' });
       scoreboardRows.push({
@@ -3940,7 +3884,6 @@ export class GameSimulation {
     const didHumanWin = Boolean(
       human &&
         (this.mode === 'ONE_NET_SOLO' ||
-        this.mode === 'TWENTY_FIVE' ||
         this.mode === 'BRAIN_QUIZ' ||
         this.mode === 'BALL_TAG'
           ? human.id === this.winnerId || human.name === this.winnerName
@@ -4003,7 +3946,6 @@ export class GameSimulation {
             }))
           : [],
       ...(this.pyArena ? { pyArena: this.pyArena } : {}),
-      ...(this.twentyFive ? { twentyFive: this.twentyFive } : {}),
       ...(this.ballTag ? { ballTag: this.ballTag } : {}),
       ...(this.brainQuiz ? { brainQuiz: this.brainQuiz } : {}),
       scoreboardRows,
@@ -4065,11 +4007,6 @@ export class GameSimulation {
     const pySig = this.pyArena
       ? `${this.pyArena.version}:${Math.ceil(this.pyArena.clockRemaining)}:${this.pyArena.clockRunning ? 1 : 0}`
       : '';
-    const tfSig = this.twentyFive
-      ? `${this.twentyFive.keeperId}:${Object.entries(this.twentyFive.playerPoints)
-          .map(([k, v]) => `${k.slice(0, 6)}=${v}`)
-          .join(',')}:${this.twentyFive.lastTrickId ?? ''}:${Math.ceil(this.twentyFive.trickCooldown)}`
-      : '';
     const btSig = this.ballTag
       ? `${this.ballTag.round}:${this.ballTag.shooterIds.join(',')}:${this.ballTag.aliveRunnerIds.length}:${this.ballTag.finalShowdown ? 1 : 0}:${this.ballTag.attemptsRemaining}:${this.ballTag.roundWinnerId ?? ''}`
       : '';
@@ -4126,7 +4063,6 @@ export class GameSimulation {
       this.winnerTeam ?? '',
       this.winnerId ?? '',
       pySig,
-      tfSig,
       btSig,
       bqSig,
     ].join('|');
@@ -4136,16 +4072,7 @@ export class GameSimulation {
 
   private onParticipantJoined(p: EntityPlayer): void {
     if (this.phase === 'WAITING') return;
-    if (this.mode === 'TWENTY_FIVE' && this.twentyFive) {
-      if (this.twentyFive.playerPoints[p.id] === undefined) {
-        this.twentyFive.playerPoints[p.id] = 25;
-      }
-      p.isKeeper = false;
-      p.team = 'ffa';
-      const sp = getTeamSpawn('TWENTY_FIVE', 'ffa', this.world);
-      p.x = sp.x;
-      p.y = sp.y;
-    } else if (this.mode === 'BALL_TAG' && this.ballTag) {
+    if (this.mode === 'BALL_TAG' && this.ballTag) {
       this.ballTag.aliveRunnerIds.push(p.id);
       p.team = 'blue';
       const sp = getTeamSpawn('BALL_TAG', p.team, this.world);
@@ -4159,206 +4086,7 @@ export class GameSimulation {
     }
   }
 
-  // ---------- 1. TWENTY-FIVE (خمسة وعشرين) ----------
-  private initTwentyFiveMode(): void {
-    this.twentyFive = {
-      keeperId: '',
-      playerPoints: {},
-      lastTrickId: null,
-      lastTrickLabel: null,
-      lastTrickBy: null,
-      lastEventText: null,
-      trickCooldown: 0,
-      shotInFlightBy: null,
-    };
-    for (const pl of this.players) {
-      pl.alive = true;
-      pl.goals = 0;
-      pl.kills = 0;
-      pl.isKeeper = false;
-      pl.team = 'ffa';
-      pl.vx = 0;
-      pl.vy = 0;
-      const sp = getTeamSpawn('TWENTY_FIVE', 'ffa', this.world);
-      pl.x = sp.x;
-      pl.y = sp.y;
-      this.twentyFive.playerPoints[pl.id] = 25;
-    }
-    const randomKeeper =
-      this.players[Math.floor(Math.random() * Math.max(1, this.players.length))];
-    this.assignTwentyFiveKeeper(randomKeeper?.id);
-  }
-
-  private assignTwentyFiveKeeper(keeperId?: string): void {
-    if (!this.twentyFive) return;
-    for (const p of this.players) {
-      p.isKeeper = false;
-      p.team = 'ffa';
-    }
-    const target =
-      (keeperId ? this.playerById.get(keeperId) : undefined) || this.players[0];
-    if (!target) return;
-    target.isKeeper = true;
-    target.team = 'keeper';
-    this.twentyFive.keeperId = target.id;
-    const sp = getTeamSpawn('TWENTY_FIVE', 'keeper', this.world);
-    target.x = sp.x;
-    target.y = sp.y;
-    target.vx = 0;
-    target.vy = 0;
-  }
-
-  private rotateTwentyFiveKeeper(newKeeperId: string, reasonText: string): void {
-    if (!this.twentyFive) return;
-    const oldKeeper = this.playerById.get(this.twentyFive.keeperId);
-    const nextKeeper = this.playerById.get(newKeeperId);
-    if (!nextKeeper || nextKeeper.id === oldKeeper?.id) return;
-
-    if (oldKeeper) {
-      oldKeeper.isKeeper = false;
-      oldKeeper.team = 'ffa';
-      oldKeeper.x = this.world.width / 2 + (Math.random() - 0.5) * 180;
-      oldKeeper.y = 520;
-      oldKeeper.vx = 0;
-      oldKeeper.vy = 0;
-    }
-    this.assignTwentyFiveKeeper(nextKeeper.id);
-    this.twentyFive.lastEventText = `${nextKeeper.name}: ${reasonText}`;
-    this.bannerText = `${nextKeeper.name} دخل حارس!`;
-    this.bannerColor = '#f59e0b';
-    this.bannerTimer = 2.0;
-    this.pendingSounds.push('whistle');
-  }
-
-  public triggerTwentyFiveTrick(playerId: string, trickId: TwentyFiveTrickId): boolean {
-    if (this.mode !== 'TWENTY_FIVE' || this.phase !== 'PLAYING' || !this.twentyFive) return false;
-    const p = this.playerById.get(playerId);
-    if (!p || !p.alive || p.isKeeper) return false;
-    if (this.twentyFive.trickCooldown > 0) return false;
-
-    const ball = this.balls[0];
-    if (!ball) return false;
-    const dist = Math.hypot(ball.x - p.x, ball.y - p.y);
-    if (dist > 175) {
-      this.bannerText = 'اقترب من الكرة للتسديدة المميزة!';
-      this.bannerColor = '#facc15';
-      this.bannerTimer = 1.4;
-      return false;
-    }
-
-    const trickDefs: Record<
-      TwentyFiveTrickId,
-      { label: string; dmg: number; speed: number; color: string; spreadX: number }
-    > = {
-      header: { label: 'رأس', dmg: 2, speed: 600, color: '#38bdf8', spreadX: 0 },
-      double: { label: 'دبل', dmg: 3, speed: 670, color: '#a855f7', spreadX: -28 },
-      rabona: { label: 'رابونا', dmg: 4, speed: 650, color: '#facc15', spreadX: 95 },
-      heel: { label: 'كعب', dmg: 5, speed: 720, color: '#fb7185', spreadX: 0 },
-      scorpion: { label: 'عقرب', dmg: 5, speed: 745, color: '#f97316', spreadX: 0 },
-    };
-    const def = trickDefs[trickId];
-    if (!def) return false;
-
-    const goalCenterX = (this.world.oneNetGoal?.x ?? 400) + (this.world.oneNetGoal?.w ?? 240) / 2;
-    const targetX = goalCenterX + def.spreadX + (Math.random() - 0.5) * 90;
-    const targetY = this.world.oneNetGoal?.y ?? 64;
-    const ang = Math.atan2(targetY - ball.y, targetX - ball.x);
-
-    // Pull player smoothly into strike position
-    p.x = ball.x - Math.cos(ang) * 20;
-    p.y = ball.y - Math.sin(ang) * 20;
-    p.facing = ang;
-
-    ball.vx = Math.cos(ang) * def.speed;
-    ball.vy = Math.sin(ang) * def.speed;
-    ball.lastTouchId = p.id;
-    ball.lastTouchTeam = p.team;
-    ball.squash = 0.55;
-    ball.trickDamage = def.dmg;
-    ball.ballTrailColor = def.color;
-    ball.trickLabel = def.label;
-    ball.trickTimer = 1.6;
-
-    this.twentyFive.trickCooldown = 0.65;
-    this.twentyFive.lastTrickId = trickId;
-    this.twentyFive.lastTrickLabel = def.label;
-    this.twentyFive.lastTrickBy = p.name;
-    this.twentyFive.shotInFlightBy = p.id;
-    this.twentyFive.lastEventText = `${p.name}: ${def.label} (-${def.dmg})`;
-
-    this.shakeIntensity = Math.max(this.shakeIntensity, 6);
-    this.spawnParticles(ball.x, ball.y, def.color, 20, 175);
-    this.pendingSounds.push('trickKick');
-    this.bannerText = `${def.label} (-${def.dmg}) 🔥`;
-    this.bannerColor = def.color;
-    this.bannerTimer = 1.6;
-    return true;
-  }
-
-  private onTwentyFiveGoal(ball: BallEntity): void {
-    if (!this.twentyFive) return;
-    const dmg = ball.trickDamage || 1;
-    const keeper = this.playerById.get(this.twentyFive.keeperId);
-    const scorer =
-      this.players.find((pl) => pl.id === ball.lastTouchId && !pl.isKeeper) ||
-      this.players.find((pl) => !pl.isKeeper);
-
-    if (scorer) {
-      scorer.goals += 1;
-    }
-    const g = this.world.oneNetGoal!;
-    this.triggerGoalCelebration('#f97316', ball.x, g.y + g.h, 48, 48, this.world.width - 96, this.world.height - 96);
-    this.pendingSounds.push('goal');
-
-    ball.x = this.world.width / 2;
-    ball.y = 460;
-    ball.vx = 0;
-    ball.vy = 0;
-    ball.trickDamage = undefined;
-    ball.ballTrailColor = undefined;
-    ball.trickLabel = undefined;
-    ball.trickTimer = 0;
-    this.twentyFive.shotInFlightBy = null;
-
-    if (keeper) {
-      const prevPts = this.twentyFive.playerPoints[keeper.id] ?? 25;
-      const nextPts = Math.max(0, prevPts - dmg);
-      this.twentyFive.playerPoints[keeper.id] = nextPts;
-      this.twentyFive.lastEventText = `هدف -${dmg} على ${keeper.name} (${nextPts} نقطة)`;
-      this.bannerText = `هدف -${dmg} على ${keeper.name}! (${nextPts}/25)`;
-      this.bannerColor = '#ef4444';
-      this.bannerTimer = 2.4;
-
-      if (nextPts <= 0) {
-        // Keeper hit 0! Crown top remaining scorer as winner
-        const candidates = [...this.players].sort(
-          (a, b) => (this.twentyFive!.playerPoints[b.id] ?? 0) - (this.twentyFive!.playerPoints[a.id] ?? 0)
-        );
-        const champ = candidates[0] || scorer;
-        this.phase = 'ENDED';
-        this.winnerId = champ?.id ?? null;
-        this.winnerName = champ?.name ?? 'Champion';
-        this.winnerTeam = champ?.team ?? 'ffa';
-        this.pendingSounds.push('whistle');
-        if (!this.rewardsGranted) {
-          this.rewardsGranted = true;
-          for (const pl of this.players) {
-            if (pl.id.startsWith('bot_')) continue;
-            const won = pl.id === this.winnerId || (this.twentyFive.playerPoints[pl.id] ?? 0) > 0;
-            this.pendingRewards.push({
-              playerId: pl.id,
-              coins: pl.id === this.winnerId ? 65 : won ? 35 : 15,
-              win: pl.id === this.winnerId || pl.id !== keeper.id,
-              goals: pl.goals,
-              kills: 0,
-            });
-          }
-        }
-      }
-    }
-  }
-
-  // ---------- 2. BALL TAG / سمكة ----------
+  // ---------- 1. BALL TAG / سمكة ----------
   private initBallTagMode(): void {
     this.ballTag = null;
     for (const pl of this.players) {

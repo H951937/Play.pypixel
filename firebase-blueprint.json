@@ -1,0 +1,51 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Cloud-saved player appearance, progression, and match statistics owned by a single Firebase Auth user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "kit": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "hat": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "skinColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "hairStyle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "hairColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "number": { "type": "integer", "minimum": 1, "maximum": 99 },
+        "coins": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+        "wins": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "goals": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+        "kills": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+        "matchesPlayed": { "type": "integer", "minimum": 0, "maximum": 10000000 },
+        "updatedAt": { "type": "integer", "minimum": 0 }
+      },
+      "required": [
+        "id",
+        "username",
+        "displayName",
+        "color",
+        "kit",
+        "hat",
+        "skinColor",
+        "hairStyle",
+        "hairColor",
+        "number",
+        "coins",
+        "wins",
+        "goals",
+        "kills",
+        "matchesPlayed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "firestore": {
+    "players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private player profile documents accessible only to the owning authenticated user."
+    }
+  }
+}

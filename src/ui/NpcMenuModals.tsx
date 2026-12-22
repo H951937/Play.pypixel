@@ -67,14 +67,14 @@ export function NpcMenuModal({
     if (npcType === 'POTATOLIGA') {
       return countFor('POTATOLIGA_PYARENA');
     }
-    if (npcType === 'TWENTY_FIVE') {
-      return countFor('TWENTY_FIVE');
-    }
     if (npcType === 'BALL_TAG') {
       return countFor('BALL_TAG');
     }
     if (npcType === 'BRAIN_QUIZ') {
       return countFor('BRAIN_QUIZ');
+    }
+    if (npcType === 'PY_BASKET') {
+      return countFor('PY_BASKET');
     }
     if (npcType === 'BEDWARS') {
       return (
@@ -176,9 +176,9 @@ export function NpcMenuModal({
               {npcType === 'OPEN_WORLD' && t.openWorldTitle}
               {npcType === 'BEDWARS' && t.npcBedWars}
               {npcType === 'SKYWARS' && t.npcSkyWars}
-              {npcType === 'TWENTY_FIVE' && t.npcTwentyFive}
               {npcType === 'BALL_TAG' && t.npcBallTag}
               {npcType === 'BRAIN_QUIZ' && t.npcBrainQuiz}
+              {npcType === 'PY_BASKET' && t.npcPyBasket}
             </h2>
             <span
               className={`font-mono-num text-[11px] font-bold px-2 py-0.5 border border-[#0b0e13] flex items-center gap-1.5 ${
@@ -468,27 +468,6 @@ export function NpcMenuModal({
           </div>
         )}
 
-        {/* 7. TWENTY FIVE (خمسة وعشرين) */}
-        {npcType === 'TWENTY_FIVE' && (
-          <div className="space-y-3">
-            <p className="text-xs text-slate-300 leading-relaxed">
-              {lang === 'ar'
-                ? 'لوبي انتظار مع لاعبين حقيقيين. الكل يبدأ بـ 25 نقطة، الهدف ينقص الحارس (-1 عادي أو -2 إلى -5 من «تسديدات مميزه»)، والتصدي أو التسديد بره يدخّلك حارس.'
-                : 'Waiting lobby with real players (min 2). Start at 25 points; goals deduct from keeper (-1 or -2..-5 via Special Shots). Saves or misses rotate you to goal.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => handlePickMode('TWENTY_FIVE')}
-              className="w-full py-2.5 px-3 text-xs sm:text-sm font-bold text-[#090b10] bg-[#f97316] hover:bg-[#fb923c] border-2 border-black cursor-pointer flex items-center justify-between"
-            >
-              <span>{t.joinMatch} — {t.npcTwentyFive}</span>
-              <span className="font-mono-num text-[11px] bg-black/20 px-2 py-0.5 text-[#090b10]">
-                {countFor('TWENTY_FIVE')} {playerUnit}
-              </span>
-            </button>
-          </div>
-        )}
-
         {/* 8. BALL TAG / سمكة */}
         {npcType === 'BALL_TAG' && (
           <div className="space-y-3">
@@ -526,6 +505,46 @@ export function NpcMenuModal({
               <span>{t.joinMatch} — {t.npcBrainQuiz}</span>
               <span className="font-mono-num text-[11px] bg-black/20 px-2 py-0.5 text-slate-950">
                 {countFor('BRAIN_QUIZ')} {playerUnit}
+              </span>
+            </button>
+          </div>
+        )}
+        {/* 10. PY-BASKET (كرة سلة) */}
+        {npcType === 'PY_BASKET' && (
+          <div className="space-y-3">
+            <div className="bg-[#0e1726] border border-orange-400/40 rounded-lg p-3 space-y-1.5 text-xs text-slate-200 leading-relaxed">
+              <div className="font-bold text-orange-300">
+                {lang === 'ar' ? 'قوانين بسيطة:' : 'Simple Rules:'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• ملعب كرة سلة كبير — نفس أسلوب PyArena لكن أوسع وأمتع.'
+                  : '• Big pro basketball court — same fun PyArena style, much larger.'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• التسجيل داخل القوس = +2 نقطة · من خارج القوس = +3 نقاط.'
+                  : '• Inside the arc = +2 pts · Outside the 3pt arc = +3 pts.'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• أول فريق يصل إلى 21 نقطة يفوز (أو الأعلى بعد 2:30 دقيقة).'
+                  : '• First team to 21 points wins (or highest after 2:30).'}
+              </div>
+              <div className="text-amber-300/95 font-semibold">
+                {lang === 'ar'
+                  ? '• لوبي انتظار أونلاين: من 2 إلى 10 لاعبين (1 ضد 1 حتى 5 ضد 5).'
+                  : '• Online waiting lobby: 2 to 10 players (1v1 up to 5v5).'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handlePickMode('PY_BASKET')}
+              className="w-full py-2.5 px-3 text-xs sm:text-sm font-bold text-[#090b10] bg-gradient-to-r from-orange-400 to-amber-500 hover:brightness-110 border-2 border-black cursor-pointer flex items-center justify-between"
+            >
+              <span>{t.joinMatch} — PY-basket</span>
+              <span className="font-mono-num text-[11px] bg-black/20 px-2 py-0.5 text-[#090b10]">
+                {countFor('PY_BASKET')} {playerUnit}
               </span>
             </button>
           </div>

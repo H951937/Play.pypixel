@@ -199,15 +199,15 @@ export function LaLigaScoreboard({
     Yellow: t.teamYellow,
   };
 
-  // BEDWARS HORIZONTAL RIBBON
+  // BEDWARS COMPACT RIBBON
   if (isBedWars) {
     const bedRows = hud.scoreboardRows.filter((r) => Boolean(r.bedStatus));
     const killsRow = hud.scoreboardRows.find((r) => r.label === 'Kills');
     return (
-      <div className="fixed top-[54px] left-1/2 -translate-x-1/2 z-20 max-w-[96vw] pointer-events-none select-none">
-        <div className="min-h-[36px] bg-[#0b1322]/95 border border-cyan-300/20 rounded-xl shadow-[0_6px_18px_rgba(2,6,23,0.45)] flex items-stretch overflow-hidden">
+      <div className="fixed top-[48px] left-1/2 -translate-x-1/2 z-20 max-w-[96vw] pointer-events-none select-none">
+        <div className="min-h-[28px] bg-[#0b1322]/94 border border-cyan-300/20 rounded-lg shadow-[0_4px_12px_rgba(2,6,23,0.4)] flex items-stretch overflow-hidden">
           <LaLigaBugEmblem />
-          <div className="flex items-center flex-wrap justify-center gap-x-2.5 gap-y-1 px-2.5 py-1 text-[11px] sm:text-xs">
+          <div className="flex items-center gap-x-2 px-2 py-0.5 text-[10px] sm:text-[11px] overflow-x-auto no-scrollbar">
             {bedRows.map((row, idx) => {
               const eliminated = row.bedStatus === 'eliminated';
               const bedCol = eliminated ? '#64748b' : row.teamColor || row.color || '#ef4444';
@@ -218,7 +218,7 @@ export function LaLigaScoreboard({
                   ? '#f87171'
                   : '#64748b';
               return (
-                <div key={idx} className="flex items-center gap-1 whitespace-nowrap">
+                <div key={idx} className="flex items-center gap-1 whitespace-nowrap shrink-0">
                   <PixelBedIcon color={bedCol} eliminated={eliminated} />
                   <span
                     className={`font-bold ${eliminated ? 'line-through opacity-60' : ''}`}
@@ -226,20 +226,20 @@ export function LaLigaScoreboard({
                   >
                     {teamLabelMap[row.label] || row.label}
                   </span>
-                  <span className="font-mono-num font-black text-xs" style={{ color: statusCol }}>
+                  <span className="font-mono-num font-black text-[10px]" style={{ color: statusCol }}>
                     {row.value}
                   </span>
                 </div>
               );
             })}
-            <span className="w-px h-4 bg-white/15 shrink-0" />
-            <span className="font-mono-num font-bold text-amber-300 whitespace-nowrap">
-              {t.sbKills}: {killsRow?.value ?? 0}
+            <span className="w-px h-3.5 bg-white/15 shrink-0" />
+            <span className="font-mono-num font-bold text-amber-300 whitespace-nowrap shrink-0">
+              {t.sbKills}:{killsRow?.value ?? 0}
             </span>
             {hud.timeRemaining > 0 && (
               <>
-                <span className="w-px h-4 bg-white/15 shrink-0" />
-                <span className="font-mono-num font-black text-white bg-[#171e2b] px-2 py-0.5">
+                <span className="w-px h-3.5 bg-white/15 shrink-0" />
+                <span className="font-mono-num font-black text-white bg-[#171e2b] px-1.5 py-0.5 shrink-0">
                   {formatClock(hud.timeRemaining)}
                 </span>
               </>
@@ -251,21 +251,21 @@ export function LaLigaScoreboard({
     );
   }
 
-  // SKYWARS HORIZONTAL RIBBON
+  // SKYWARS COMPACT RIBBON
   if (isSkyWars) {
     const teamRows = hud.scoreboardRows.filter((r) => r.label !== 'Kills');
     const killsRow = hud.scoreboardRows.find((r) => r.label === 'Kills');
     return (
-      <div className="fixed top-[54px] left-1/2 -translate-x-1/2 z-20 max-w-[96vw] pointer-events-none select-none">
-        <div className="min-h-[36px] bg-[#0b1322]/95 border border-cyan-300/20 rounded-xl shadow-[0_6px_18px_rgba(2,6,23,0.45)] flex items-stretch overflow-hidden">
+      <div className="fixed top-[48px] left-1/2 -translate-x-1/2 z-20 max-w-[96vw] pointer-events-none select-none">
+        <div className="min-h-[28px] bg-[#0b1322]/94 border border-cyan-300/20 rounded-lg shadow-[0_4px_12px_rgba(2,6,23,0.4)] flex items-stretch overflow-hidden">
           <LaLigaBugEmblem />
-          <div className="flex items-center flex-wrap justify-center gap-x-2.5 gap-y-1 px-2.5 py-1 text-[11px] sm:text-xs">
+          <div className="flex items-center gap-x-2 px-2 py-0.5 text-[10px] sm:text-[11px] overflow-x-auto no-scrollbar">
             {teamRows.map((row, idx) => {
               const isOut = row.value === 'OUT';
               return (
-                <div key={idx} className="flex items-center gap-1 whitespace-nowrap">
+                <div key={idx} className="flex items-center gap-1 whitespace-nowrap shrink-0">
                   <span
-                    className="w-1.5 h-3.5 shrink-0"
+                    className="w-1.5 h-3 shrink-0"
                     style={{ backgroundColor: isOut ? '#475569' : row.color || '#cbd5e1' }}
                   />
                   <span className={`font-bold ${isOut ? 'text-slate-500 line-through' : 'text-white'}`}>
@@ -281,14 +281,14 @@ export function LaLigaScoreboard({
                 </div>
               );
             })}
-            <span className="w-px h-4 bg-white/15 shrink-0" />
-            <span className="font-mono-num font-bold text-amber-300 whitespace-nowrap">
-              {t.sbKills}: {killsRow?.value ?? 0}
+            <span className="w-px h-3.5 bg-white/15 shrink-0" />
+            <span className="font-mono-num font-bold text-amber-300 whitespace-nowrap shrink-0">
+              {t.sbKills}:{killsRow?.value ?? 0}
             </span>
             {hud.timeRemaining > 0 && (
               <>
-                <span className="w-px h-4 bg-white/15 shrink-0" />
-                <span className="font-mono-num font-black text-white bg-[#171e2b] px-2 py-0.5">
+                <span className="w-px h-3.5 bg-white/15 shrink-0" />
+                <span className="font-mono-num font-black text-white bg-[#171e2b] px-1.5 py-0.5 shrink-0">
                   {formatClock(hud.timeRemaining)}
                 </span>
               </>
@@ -332,8 +332,8 @@ export function LaLigaScoreboard({
     );
   }
 
-  // TWENTY_FIVE, BALL_TAG, and BRAIN_QUIZ HORIZONTAL RIBBONS
-  if (hud.mode === 'TWENTY_FIVE' || hud.mode === 'BALL_TAG' || hud.mode === 'BRAIN_QUIZ') {
+  // BALL_TAG and BRAIN_QUIZ HORIZONTAL RIBBONS
+  if (hud.mode === 'BALL_TAG' || hud.mode === 'BRAIN_QUIZ') {
     return (
       <div className="fixed top-[54px] left-1/2 -translate-x-1/2 z-20 max-w-[96vw] pointer-events-none select-none">
         <div className="h-9 bg-[#0b1322]/95 border border-cyan-300/20 rounded-xl shadow-[0_6px_18px_rgba(2,6,23,0.45)] flex items-stretch overflow-hidden">
@@ -362,6 +362,41 @@ export function LaLigaScoreboard({
                 <span className="font-mono-num text-amber-300">{row.value}</span>
               </span>
             ))}
+          </div>
+          {eyeButton}
+        </div>
+      </div>
+    );
+  }
+
+  // PY-basket dedicated basketball scoreboard (/21 target + clock)
+  if (hud.mode === 'PY_BASKET') {
+    const redScore = hud.scores.red || 0;
+    const blueScore = hud.scores.blue || 0;
+    return (
+      <div className="fixed top-[52px] left-1/2 -translate-x-1/2 z-20 max-w-[96vw] pointer-events-none select-none">
+        <div className="h-9 bg-[#0b1322]/95 border border-orange-400/40 rounded-xl shadow-[0_6px_18px_rgba(2,6,23,0.45)] flex items-stretch overflow-hidden">
+          <div
+            dir="ltr"
+            className="px-2.5 bg-gradient-to-b from-orange-500 to-amber-600 text-slate-950 flex items-center justify-center shrink-0 select-none"
+          >
+            <span className="font-pixel text-[10px] font-black leading-none">PY-B</span>
+          </div>
+          <div className="flex items-center gap-2 px-2.5 sm:px-3 bg-[#0f141d]">
+            <span className="w-1.5 h-5 bg-[#ef4444] shrink-0" />
+            <span className="font-bold text-xs text-white whitespace-nowrap">{t.teamRed}</span>
+            <span className="font-mono-num text-base font-black text-white ps-0.5">{redScore}</span>
+          </div>
+          <div className="px-2.5 bg-[#070d18] border-x border-orange-300/20 flex flex-col items-center justify-center leading-none min-w-[60px]">
+            <span className="font-mono-num text-xs font-black text-orange-300">
+              {hud.timeRemaining > 0 ? formatClock(hud.timeRemaining) : 'LIVE'}
+            </span>
+            <span className="font-mono-num text-[9px] font-bold text-slate-400">/ 21</span>
+          </div>
+          <div className="flex items-center gap-2 px-2.5 sm:px-3 bg-[#0f141d]">
+            <span className="font-mono-num text-base font-black text-white pe-0.5">{blueScore}</span>
+            <span className="font-bold text-xs text-white whitespace-nowrap">{t.teamBlue}</span>
+            <span className="w-1.5 h-5 bg-[#3b82f6] shrink-0" />
           </div>
           {eyeButton}
         </div>

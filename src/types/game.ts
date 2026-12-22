@@ -140,9 +140,9 @@ export type GameModeId =
   | 'SKYWARS_DUO'
   | 'SKYWARS_TRIPLE'
   | 'SKYWARS_SQUAD'
-  | 'TWENTY_FIVE'
   | 'BALL_TAG'
-  | 'BRAIN_QUIZ';
+  | 'BRAIN_QUIZ'
+  | 'PY_BASKET';
 
 export type NpcType =
   | 'SOCCER'
@@ -152,9 +152,9 @@ export type NpcType =
   | 'POTATOLIGA'
   | 'BEDWARS'
   | 'SKYWARS'
-  | 'TWENTY_FIVE'
   | 'BALL_TAG'
-  | 'BRAIN_QUIZ';
+  | 'BRAIN_QUIZ'
+  | 'PY_BASKET';
 
 export type TeamId = 'red' | 'blue' | 'green' | 'yellow' | 'keeper' | 'ffa';
 
@@ -353,6 +353,8 @@ export interface BallEntity {
   trickLabel?: string;
   trickTimer?: number;
   isTagShot?: boolean;
+  shotFromX?: number;
+  shotFromY?: number;
 }
 
 export interface WorldBlock {
@@ -422,9 +424,9 @@ export interface LobbyNpc {
     | 'npcPotatoliga'
     | 'npcBedWars'
     | 'npcSkyWars'
-    | 'npcTwentyFive'
     | 'npcBallTag'
     | 'npcBrainQuiz'
+    | 'npcPyBasket'
     | 'npcUltras';
   subKey:
     | 'npcSoccerSub'
@@ -434,9 +436,9 @@ export interface LobbyNpc {
     | 'npcPotatoligaSub'
     | 'npcBedWarsSub'
     | 'npcSkyWarsSub'
-    | 'npcTwentyFiveSub'
     | 'npcBallTagSub'
     | 'npcBrainQuizSub'
+    | 'npcPyBasketSub'
     | 'npcUltrasSub';
 }
 
@@ -685,7 +687,6 @@ export interface ServerSnapshotPayload {
   chests: ChestObject[];
   stadiums: StadiumInfo[];
   pyArena?: PyArenaState;
-  twentyFive?: TwentyFiveState;
   ballTag?: BallTagState;
   brainQuiz?: BrainQuizState;
   soundEvents: SoundEventKind[];
@@ -693,19 +694,6 @@ export interface ServerSnapshotPayload {
   population: ServerPopulationInfo;
   ackSeq?: number;
   ackSeqByPlayer?: Record<string, number>;
-}
-
-export type TwentyFiveTrickId = 'header' | 'double' | 'rabona' | 'heel' | 'scorpion';
-
-export interface TwentyFiveState {
-  keeperId: string;
-  playerPoints: Record<string, number>;
-  lastTrickId: TwentyFiveTrickId | null;
-  lastTrickLabel: string | null;
-  lastTrickBy: string | null;
-  lastEventText: string | null;
-  trickCooldown: number;
-  shotInFlightBy: string | null;
 }
 
 export interface BallTagState {
@@ -807,7 +795,6 @@ export interface HudSnapshot {
   didHumanWin: boolean;
   keeperPickCandidates: { id: string; name: string; number: number; color: string }[];
   pyArena?: PyArenaState;
-  twentyFive?: TwentyFiveState;
   ballTag?: BallTagState;
   brainQuiz?: BrainQuizState;
   scoreboardRows: ScoreboardRow[];

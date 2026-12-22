@@ -60,7 +60,6 @@ import { PPIntroSplash } from './ui/PPIntroSplash';
 import {
   BallTagOverlay,
   BrainQuizOverlay,
-  TwentyFiveSpecialShotsBar,
 } from './ui/MiniGamesOverlays';
 import {
   BedWarsShopModal,
@@ -285,9 +284,9 @@ export default function App() {
       POTATOLIGA: t.npcPotatoliga,
       BEDWARS: t.npcBedWars,
       SKYWARS: t.npcSkyWars,
-      TWENTY_FIVE: t.npcTwentyFive,
       BALL_TAG: t.npcBallTag,
       BRAIN_QUIZ: t.npcBrainQuiz,
+      PY_BASKET: t.npcPyBasket,
       _players: lang === 'ar' ? 'لاعب' : 'Online',
     }),
     [t, lang]
@@ -421,6 +420,17 @@ export default function App() {
   };
 
   // Auth handlers
+  const mapAuthErrorMessage = (msg: string): string => {
+    if (msg === 'AUTH_EMPTY') return t.authErrorEmpty;
+    if (msg === 'AUTH_INVALID_EMAIL') return t.authErrorInvalidEmail;
+    if (msg === 'AUTH_WEAK_PASSWORD') return t.authErrorWeakPassword;
+    if (msg === 'AUTH_TAKEN') return t.authErrorTaken;
+    if (msg === 'AUTH_GOOGLE_CANCEL') return t.authErrorGoogleCancel;
+    if (msg === 'AUTH_PROVIDER_DISABLED') return t.authErrorProviderDisabled;
+    if (msg === 'AUTH_UNAUTHORIZED_DOMAIN') return t.authErrorUnauthorizedDomain;
+    return t.authErrorInvalid;
+  };
+
   const handleLogin = async (username: string, password: string) => {
     setAuthError(null);
     setKickedReason(null);
@@ -429,9 +439,7 @@ export default function App() {
       setProfile(p);
       setScreen('PLAYING');
     } catch (err) {
-      const msg = (err as Error).message;
-      if (msg === 'AUTH_EMPTY') setAuthError(t.authErrorEmpty);
-      else setAuthError(t.authErrorInvalid);
+      setAuthError(mapAuthErrorMessage((err as Error).message));
     }
   };
 
@@ -443,10 +451,19 @@ export default function App() {
       setProfile(p);
       setScreen('CUSTOMIZE');
     } catch (err) {
-      const msg = (err as Error).message;
-      if (msg === 'AUTH_EMPTY') setAuthError(t.authErrorEmpty);
-      else if (msg === 'AUTH_TAKEN') setAuthError(t.authErrorTaken);
-      else setAuthError(t.authErrorInvalid);
+      setAuthError(mapAuthErrorMessage((err as Error).message));
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setAuthError(null);
+    setKickedReason(null);
+    try {
+      const { profile: p, isNew } = await authAdapter.signInWithGoogle();
+      setProfile(p);
+      setScreen(isNew ? 'CUSTOMIZE' : 'PLAYING');
+    } catch (err) {
+      setAuthError(mapAuthErrorMessage((err as Error).message));
     }
   };
 
@@ -893,6 +910,21 @@ export default function App() {
     let cachedCanvas: HTMLCanvasElement | null = null;
     let cachedCtx: CanvasRenderingContext2D | null = null;
 
+    let cachedViewW = Math.max(1, Math.round(window.innerWidth));
+    let cachedViewH = Math.max(1, Math.round(window.innerHeight));
+    const broadcastSpeakerSet = new Set<string>();
+    const syncCanvasSize = () => {
+      const c = canvasRef.current;
+      cachedViewW = Math.max(1, Math.round(c?.clientWidth || window.innerWidth));
+      cachedViewH = Math.max(1, Math.round(c?.clientHeight || window.innerHeight));
+      if (c && (c.width !== cachedViewW || c.height !== cachedViewH)) {
+        c.width = cachedViewW;
+        c.height = cachedViewH;
+      }
+    };
+    window.addEventListener('resize', syncCanvasSize);
+    syncCanvasSize();
+
     const tick = (now: number) => {
       const rawDt = (now - lastTime) / 1000;
       lastTime = now;
@@ -903,13 +935,10 @@ export default function App() {
         if (canvas !== cachedCanvas) {
           cachedCanvas = canvas;
           cachedCtx = canvas.getContext('2d', { alpha: false });
-        }
-
-        const targetW = Math.max(1, Math.round(canvas.clientWidth || window.innerWidth));
-        const targetH = Math.max(1, Math.round(canvas.clientHeight || window.innerHeight));
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
+          syncCanvasSize();
+        } else if (canvas.width !== cachedViewW || canvas.height !== cachedViewH) {
+          canvas.width = cachedViewW;
+          canvas.height = cachedViewH;
         }
 
         input.setHoldToShoot(!adapter.simulation.world.isVoidWorld);
@@ -953,11 +982,16 @@ export default function App() {
         replayRecorder.step(adapter.simulation, dt);
 
         const humanEntity = adapter.simulation.getHuman();
-        const broadcastSpeakerIds =
-          adapter.simulation.mode === 'POTATOLIGA_PYARENA' &&
-          adapter.simulation.pyArena?.commentatorId
-            ? new Set([adapter.simulation.pyArena.commentatorId])
-            : undefined;
+        let broadcastSpeakerIds: Set<string> | undefined;
+        const commentatorId =
+          adapter.simulation.mode === 'POTATOLIGA_PYARENA'
+            ? adapter.simulation.pyArena?.commentatorId
+            : null;
+        if (commentatorId) {
+          broadcastSpeakerSet.clear();
+          broadcastSpeakerSet.add(commentatorId);
+          broadcastSpeakerIds = broadcastSpeakerSet;
+        }
         const voiceLevels =
           voice && humanEntity
             ? voice.updateSpatialPositions(
@@ -1048,9 +1082,13 @@ export default function App() {
               sy + h > -24 &&
               sy < canvas.height + 24;
             if (strictlyVisible) {
-              const posKey = `${sx},${sy}`;
-              if (el.dataset.lastPos !== posKey) {
-                el.dataset.lastPos = posKey;
+              const lastX = el.dataset.lx;
+              const lastY = el.dataset.ly;
+              const sxStr = String(sx);
+              const syStr = String(sy);
+              if (lastX !== sxStr || lastY !== syStr) {
+                el.dataset.lx = sxStr;
+                el.dataset.ly = syStr;
                 el.style.transform = `translate3d(${sx}px, ${sy}px, 0)`;
               }
               if (el.dataset.vis !== '1') {
@@ -1092,7 +1130,7 @@ export default function App() {
         }
 
         hudSyncAcc += dt;
-        if (hudSyncAcc >= 0.1 && profileRef.current) {
+        if (hudSyncAcc >= 0.14 && profileRef.current) {
           hudSyncAcc = 0;
           const digest = adapter.simulation.buildHudDigest(consumed.hotbarSlot, profileRef.current);
           if (digest !== lastHudDigest) {
@@ -1109,6 +1147,7 @@ export default function App() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', syncCanvasSize);
       window.removeEventListener('keydown', handleEsc);
       window.removeEventListener('pointerup', handleGlobalPointerUp);
       window.removeEventListener('pointercancel', handleGlobalPointerUp);
@@ -1255,6 +1294,7 @@ export default function App() {
           onToggleMute={toggleMute}
           onLogin={handleLogin}
           onRegister={handleRegister}
+          onGoogleLogin={handleGoogleLogin}
           onGuest={handleGuest}
           errorMsg={authError || kickedReason}
         />
@@ -2133,21 +2173,6 @@ export default function App() {
           </div>
         )}
 
-      {/* «تسديدات مميزه» — STRICTLY rendered ONLY in TWENTY_FIVE mode */}
-      {hud?.mode === 'TWENTY_FIVE' && !activeReplayClip && !isAnyModalOpen && (
-        <div
-          className={`fixed ${
-            showTouch ? 'bottom-[136px] sm:bottom-[148px]' : 'bottom-3'
-          } left-1/2 -translate-x-1/2 z-20`}
-        >
-          <TwentyFiveSpecialShotsBar
-            hud={hud}
-            lang={lang}
-            onTrick={(trickId) => adapterRef.current?.triggerTwentyFiveTrick(trickId)}
-          />
-        </div>
-      )}
-
       {/* «سمكة» (BALL_TAG) 20-Shot Final Showdown Alert */}
       {hud?.mode === 'BALL_TAG' && !activeReplayClip && (
         <div className="fixed top-[98px] left-1/2 -translate-x-1/2 z-20">
@@ -2178,9 +2203,23 @@ export default function App() {
         </div>
       )}
 
-      {/* BedWars Shop & SkyWars Chest Desktop Prompts (clear of Hotbar & TouchControls) */}
+      {/* «PY-basket» ultra-compact bottom rules hint */}
+      {hud?.mode === 'PY_BASKET' && hud.phase === 'PLAYING' && !activeReplayClip && !isAnyModalOpen && (
+        <div
+          dir={lang === 'ar' ? 'rtl' : 'ltr'}
+          className="fixed bottom-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none select-none"
+        >
+          <div className="bg-[#0b1322]/90 border border-orange-400/40 rounded-lg px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-orange-100 whitespace-nowrap shadow">
+            {lang === 'ar'
+              ? '+2 داخل القوس · +3 خارجه · أول فريق إلى 21'
+              : '+2 Inside Arc · +3 Outside · First to 21'}
+          </div>
+        </div>
+      )}
+
+      {/* BedWars Shop & SkyWars Chest Desktop Prompts (clear of compact bottom Hotbar) */}
       {hud && isVoidWorld && !showTouch && !isAnyModalOpen && hud.phase === 'PLAYING' && (hud.nearbyShop || hud.nearbyChest) && (
-        <div className="fixed bottom-[122px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex items-center gap-2">
+        <div className="fixed bottom-[96px] left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex items-center gap-2">
           {hud.nearbyShop && (
             <button
               type="button"
@@ -2291,25 +2330,21 @@ export default function App() {
         ];
 
         return (
-          <div
-            className={`fixed ${
-              showTouch ? 'bottom-[136px] sm:bottom-[148px]' : 'bottom-4'
-            } left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none select-none`}
-          >
-            {/* Status Strip: HP Bar + Speed Surge + BedWars-Only Resources */}
-            <div className="pointer-events-auto bg-[#0b0e14]/92 border border-white/20 px-2.5 py-1 flex items-center gap-2.5 text-[11px] shadow-md max-w-[94vw] overflow-x-auto no-scrollbar">
-              <div className="flex items-center gap-1.5 shrink-0">
+          <div className="fixed bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 pointer-events-none select-none max-w-[54vw] sm:max-w-[94vw]">
+            {/* Compact Status Strip: HP Bar + Speed Surge + BedWars-Only Resources */}
+            <div className="pointer-events-auto bg-[#0b1322]/92 border border-white/20 rounded-md px-2 py-0.5 flex items-center gap-1.5 sm:gap-2 text-[10px] shadow-md max-w-full overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-1 shrink-0">
                 <span className="text-red-400 font-bold leading-none" aria-hidden="true">
                   ♥
                 </span>
-                <div className="w-20 sm:w-24 h-2.5 bg-[#1a202c] border border-black overflow-hidden">
+                <div className="w-12 sm:w-20 h-2 bg-[#1a202c] border border-black overflow-hidden">
                   <div
                     style={{ width: `${hpPct}%`, backgroundColor: hpFillColor }}
                     className="h-full transition-[width] duration-150"
                   />
                 </div>
-                <span className="font-mono-num font-bold text-white">
-                  {Math.max(0, Math.ceil(hud.humanHp))}/{hud.humanMaxHp}
+                <span className="font-mono-num font-bold text-white leading-none">
+                  {Math.max(0, Math.ceil(hud.humanHp))}
                 </span>
               </div>
 
@@ -2337,10 +2372,10 @@ export default function App() {
               )}
             </div>
 
-            {/* 4-Slot Minecraft-Style Hotbar */}
+            {/* Compact 4-Slot Minecraft-Style Hotbar */}
             <div
               dir="ltr"
-              className="pointer-events-auto flex items-center gap-1.5 bg-[#0b0e14]/95 border-2 border-[#05070a] p-1.5 shadow-xl"
+              className="pointer-events-auto flex items-center gap-1 bg-[#0b1322]/94 border border-[#05070a] rounded-md p-1 shadow-xl"
             >
               {hotbarItems.map((slot) => (
                 <button
@@ -2358,22 +2393,19 @@ export default function App() {
                       inputRef.current?.triggerAction();
                     }
                   }}
-                  className={`relative w-[56px] sm:w-[62px] h-[52px] flex flex-col items-center justify-center border-2 cursor-pointer transition-colors ${
+                  className={`relative w-[40px] sm:w-[48px] h-[38px] sm:h-[44px] flex flex-col items-center justify-center rounded border cursor-pointer transition-colors ${
                     hotbarSlot === slot.idx
                       ? 'bg-[#2a2210] border-amber-300 text-amber-200'
                       : 'bg-[#1a202c] border-[#0f131b] text-slate-200 hover:border-slate-500'
                   }`}
                 >
-                  <span className="absolute top-0.5 start-1 font-mono-num text-[9px] text-slate-400 leading-none">
+                  <span className="absolute top-0.5 start-1 font-mono-num text-[7px] text-slate-400 leading-none">
                     {slot.idx + 1}
                   </span>
-                  {slot.icon}
-                  <div className="flex items-center gap-1 mt-0.5 leading-none">
-                    <span className="text-[9px] font-bold truncate max-w-[36px]">{slot.label}</span>
-                    <span className="font-mono-num text-[11px] font-black text-white">
-                      {slot.val}
-                    </span>
-                  </div>
+                  <div className="scale-90 sm:scale-100 leading-none">{slot.icon}</div>
+                  <span className="font-mono-num text-[9px] sm:text-[10px] font-black text-white leading-none mt-0.5">
+                    {slot.val}
+                  </span>
                 </button>
               ))}
             </div>

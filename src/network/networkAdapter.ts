@@ -1,6 +1,7 @@
 import { soundEngine } from '../audio/soundEngine';
 import { GameSimulation } from '../engine/gameSimulation';
 import { RankDefinition } from '../engine/ranks';
+import { auth } from '../firebase';
 import type {
   ChatMessage,
   CheerFlagId,
@@ -13,7 +14,6 @@ import type {
   PyRefKitColorId,
   ServerSnapshotPayload,
   SoundEventKind,
-  TwentyFiveTrickId,
 } from '../types/game';
 
 export interface NetworkCallbacks {
@@ -87,7 +87,6 @@ export interface NetworkAdapter {
   triggerRefAction(action: 'yellow' | 'red' | 'whistle'): void;
   togglePyArenaCommentary(): void;
   stopPyArenaCommentary(): void;
-  triggerTwentyFiveTrick(trickId: TwentyFiveTrickId): void;
   submitQuizAnswer(choiceIndex: number): void;
   updateProfile(profile: PlayerProfile): void;
   destroy(): void;
@@ -129,22 +128,36 @@ export class WebSocketNetworkAdapter implements NetworkAdapter {
 
     ws.onopen = () => {
       this.callbacks.onConnectionChange?.(true);
-      this.sendJson({
-        type: 'hello',
-        playerId: this.profile.id,
-        username: this.profile.username,
-        isGuest: this.profile.isGuest,
-        displayName: this.profile.displayName,
-        color: this.profile.color,
-        kit: this.profile.kit || 'solid',
-        hat: this.profile.hat || 'none',
-        skinColor: this.profile.skinColor || '#dfb48c',
-        hairStyle: this.profile.hairStyle || 'short',
-        hairColor: this.profile.hairColor || '#141418',
-        number: this.profile.number,
-        coins: this.profile.coins,
-        reconnectRoomId: this.currentRoomId && this.currentRoomId !== 'lobby' ? this.currentRoomId : undefined,
-      });
+      const sendHello = (idToken?: string) => {
+        if (this.closed || this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
+        this.sendJson({
+          type: 'hello',
+          playerId: this.profile.id,
+          username: this.profile.username,
+          isGuest: this.profile.isGuest,
+          displayName: this.profile.displayName,
+          color: this.profile.color,
+          kit: this.profile.kit || 'solid',
+          hat: this.profile.hat || 'none',
+          skinColor: this.profile.skinColor || '#dfb48c',
+          hairStyle: this.profile.hairStyle || 'short',
+          hairColor: this.profile.hairColor || '#141418',
+          number: this.profile.number,
+          coins: this.profile.coins,
+          ...(idToken ? { idToken } : {}),
+          reconnectRoomId:
+            this.currentRoomId && this.currentRoomId !== 'lobby' ? this.currentRoomId : undefined,
+        });
+      };
+
+      if (!this.profile.isGuest && auth.currentUser) {
+        void auth.currentUser
+          .getIdToken()
+          .then((token) => sendHello(token))
+          .catch(() => sendHello(undefined));
+      } else {
+        sendHello(undefined);
+      }
     };
 
     ws.onmessage = (ev) => {
@@ -619,11 +632,6 @@ export class WebSocketNetworkAdapter implements NetworkAdapter {
       this.simulation.stopPyArenaCommentary(this.profile.id);
     }
     this.sendJson({ type: 'pyarena_commentary_stop' });
-  }
-
-  public triggerTwentyFiveTrick(trickId: TwentyFiveTrickId): void {
-    if (this.simulation.mode !== 'TWENTY_FIVE') return;
-    this.sendJson({ type: 'twenty_five_trick', trickId });
   }
 
   public submitQuizAnswer(choiceIndex: number): void {

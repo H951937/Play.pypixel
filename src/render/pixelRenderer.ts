@@ -1563,9 +1563,9 @@ function drawUniqueNpc(
     OPEN_WORLD: '#f2cbb0',
     BEDWARS: '#d4a373',
     SKYWARS: '#ebd3c0',
-    TWENTY_FIVE: '#c9966b',
     BALL_TAG: '#dfb48c',
     BRAIN_QUIZ: '#f7d9c4',
+    PY_BASKET: '#a96e44',
   };
 
   const hairMap: Record<LobbyNpc['id'], { style: HairStyleId; color: string }> = {
@@ -1576,9 +1576,9 @@ function drawUniqueNpc(
     OPEN_WORLD: { style: 'none', color: '#854d27' },
     BEDWARS: { style: 'none', color: '#141418' },
     SKYWARS: { style: 'long', color: '#f8fafc' },
-    TWENTY_FIVE: { style: 'curly', color: '#141418' },
     BALL_TAG: { style: 'buzz', color: '#141418' },
     BRAIN_QUIZ: { style: 'side', color: '#854d27' },
+    PY_BASKET: { style: 'fade', color: '#141418' },
   };
 
   // SkyWars purple pixel cape behind character
@@ -1705,16 +1705,6 @@ function drawUniqueNpc(
     ctx.fillRect(1.5 * p, -13 * p, 1.5 * p, 2 * p);
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(-1 * p, -10.5 * p, 2 * p, 1.5 * p);
-  } else if (npc.id === 'TWENTY_FIVE') {
-    // Street headband + orange "25" chalk ball
-    ctx.fillStyle = '#090b10';
-    ctx.fillRect(-4 * p, -9 * p, 8 * p, 2 * p);
-    ctx.fillStyle = '#f97316';
-    ctx.fillRect(-3 * p, -8.5 * p, 6 * p, 1.5 * p);
-    ctx.fillStyle = '#090b10';
-    ctx.fillRect(11, 7, 13, 13);
-    ctx.fillStyle = '#fb923c';
-    ctx.fillRect(13, 9, 9, 9);
   } else if (npc.id === 'BALL_TAG') {
     // Cyan target band + dodgeball marker
     ctx.fillStyle = '#090b10';
@@ -1732,6 +1722,19 @@ function drawUniqueNpc(
     ctx.fillRect(-5 * p, -11.5 * p, 10 * p, 1 * p);
     ctx.fillStyle = '#fef08a';
     ctx.fillRect(13, 6, 8, 10);
+  } else if (npc.id === 'PY_BASKET') {
+    // Crisp white headband + orange mini basketball beside NPC
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-4 * p, -9 * p, 8 * p, 2 * p);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-3 * p, -8.5 * p, 6 * p, 1.3 * p);
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(11, 7, 13, 13);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(13, 9, 9, 9);
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(13, 13, 9, 1);
+    ctx.fillRect(17, 9, 1, 9);
   }
 
   // Crisp live player count badge right above the NPC name tag
@@ -1935,7 +1938,7 @@ export class PixelRenderer {
             offCtx.restore();
           }
           this.pyArenaChunks.set(key, chunk);
-          if (this.pyArenaChunks.size > 14) {
+          if (this.pyArenaChunks.size > 24) {
             const oldestKey = this.pyArenaChunks.keys().next().value;
             if (oldestKey !== undefined) {
               const old = this.pyArenaChunks.get(oldestKey);
@@ -1953,14 +1956,15 @@ export class PixelRenderer {
     key: string,
     w: number,
     h: number,
-    drawFn: (offCtx: CanvasRenderingContext2D) => void
+    drawFn: (offCtx: CanvasRenderingContext2D) => void,
+    opaque = false
   ): HTMLCanvasElement {
     let canvas = this.cache.get(key);
     if (!canvas) {
       canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
-      const offCtx = canvas.getContext('2d');
+      const offCtx = canvas.getContext('2d', opaque ? { alpha: false } : undefined);
       if (offCtx) {
         offCtx.imageSmoothingEnabled = false;
         drawFn(offCtx);
@@ -2478,30 +2482,31 @@ export class PixelRenderer {
           ctx.restore();
         }
       }
-    } else if (sim.mode === 'TWENTY_FIVE') {
-      const bg = this.getOrBuildCache('TWENTY_FIVE_PX_V1', sim.world.width, sim.world.height, (c) =>
-        this.bakeTwentyFiveArena(c, sim)
-      );
-      this.drawBlitSlice(ctx, bg, width, height);
     } else if (sim.mode === 'BALL_TAG') {
       const bg = this.getOrBuildCache('BALL_TAG_PX_V1', sim.world.width, sim.world.height, (c) =>
-        this.bakeBallTagArena(c, sim)
+        this.bakeBallTagArena(c, sim), true
       );
       this.drawBlitSlice(ctx, bg, width, height);
       this.drawBallTagDynamic(ctx, sim);
     } else if (sim.mode === 'BRAIN_QUIZ') {
       const bg = this.getOrBuildCache('BRAIN_QUIZ_PX_V1', sim.world.width, sim.world.height, (c) =>
-        this.bakeBrainQuizStage(c, sim)
+        this.bakeBrainQuizStage(c, sim), true
       );
       this.drawBlitSlice(ctx, bg, width, height);
+    } else if (sim.mode === 'PY_BASKET') {
+      const bg = this.getOrBuildCache('PY_BASKET_PX_V1', sim.world.width, sim.world.height, (c) =>
+        this.bakePyBasketArena(c, sim), true
+      );
+      this.drawBlitSlice(ctx, bg, width, height);
+      this.drawPyBasketDynamic(ctx, sim);
     } else if (sim.mode.startsWith('ONE_NET')) {
       const bg = this.getOrBuildCache('ONE_NET_PX_V2', sim.world.width, sim.world.height, (c) =>
-        this.bakeOneNetPitch(c, sim)
+        this.bakeOneNetPitch(c, sim), true
       );
       this.drawBlitSlice(ctx, bg, width, height);
     } else {
       const bg = this.getOrBuildCache('SOCCER_PX_V2', sim.world.width, sim.world.height, (c) =>
-        this.bakeSoccerPitch(c, sim)
+        this.bakeSoccerPitch(c, sim), true
       );
       this.drawBlitSlice(ctx, bg, width, height);
     }
@@ -2540,7 +2545,7 @@ export class PixelRenderer {
           ctx.restore();
         }
         const ballKind =
-          ball.id === 'pyarena_basket_ball'
+          ball.id === 'pyarena_basket_ball' || ball.id === 'py_basket_ball'
             ? 'basketball'
             : ball.id === 'pyarena_tennis_ball'
             ? 'tennis'
@@ -2569,7 +2574,6 @@ export class PixelRenderer {
       sim.mode !== 'LOBBY' &&
       sim.mode !== 'ONE_NET_SOLO' &&
       sim.mode !== 'POTATOLIGA_PYARENA' &&
-      sim.mode !== 'TWENTY_FIVE' &&
       sim.mode !== 'BRAIN_QUIZ';
     const showHp = sim.world.isVoidWorld;
 
@@ -7595,57 +7599,6 @@ export class PixelRenderer {
     ctx.strokeRect(g.x, g.y, g.w, g.h);
   }
 
-  private bakeTwentyFiveArena(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
-    const w = sim.world.width;
-    const h = sim.world.height;
-    ctx.fillStyle = '#1c212b';
-    ctx.fillRect(0, 0, w, h);
-
-    // Brick neighborhood wall border around concrete street court
-    const pad = 48;
-    const pw = w - pad * 2;
-    const ph = h - pad * 2;
-    ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(pad - 14, pad - 14, pw + 28, ph + 28);
-    ctx.fillStyle = '#9a3412';
-    for (let bx = pad - 12; bx < pad + pw + 12; bx += 24) {
-      ctx.fillRect(bx, pad - 12, 20, 8);
-      ctx.fillRect(bx, pad + ph + 4, 20, 8);
-    }
-
-    // Street concrete tiles
-    for (let x = pad; x < pad + pw; x += 48) {
-      for (let y = pad; y < pad + ph; y += 48) {
-        ctx.fillStyle = ((Math.floor(x / 48) + Math.floor(y / 48)) & 1) === 0 ? '#374151' : '#334155';
-        ctx.fillRect(x, y, Math.min(48, pad + pw - x), Math.min(48, pad + ph - y));
-      }
-    }
-
-    // Street chalk lines + painted "25" badge in center
-    ctx.strokeStyle = '#fb923c';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(pad, pad, pw, ph);
-    drawPixelCircleStroke(ctx, w / 2, 460, 74, 2, 'rgba(251, 146, 60, 0.55)');
-    ctx.font = '700 44px "Silkscreen", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.25)';
-    ctx.fillText('25', w / 2, 460);
-
-    const g = sim.world.oneNetGoal!;
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.8)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(g.x - 60, g.y + g.h, g.w + 120, 120);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
-    ctx.fillRect(g.x, g.y, g.w, g.h);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-    for (let nx = g.x + 6; nx < g.x + g.w - 2; nx += 8) ctx.fillRect(nx, g.y + 2, 2, g.h - 4);
-    for (let ny = g.y + 6; ny < g.y + g.h - 2; ny += 8) ctx.fillRect(g.x + 2, ny, g.w - 4, 2);
-    ctx.strokeStyle = '#f97316';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(g.x, g.y, g.w, g.h);
-  }
-
   private bakeBallTagArena(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
     const w = sim.world.width;
     const h = sim.world.height;
@@ -7692,6 +7645,196 @@ export class PixelRenderer {
         pulse ? '#facc15' : '#ef4444'
       );
     }
+  }
+
+  private bakePyBasketArena(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const w = sim.world.width;
+    const h = sim.world.height;
+    const bc = sim.world.basketballCourtBounds ?? { x: 100, y: 100, w: 1200, h: 680 };
+
+    // 1. Dark slate arena bowl + tiered spectator seating stripes
+    ctx.fillStyle = '#060c18';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let row = 0; row < 4; row++) {
+      const pad = 12 + row * 16;
+      ctx.fillStyle = row % 2 === 0 ? '#0d1729' : '#122038';
+      ctx.fillRect(pad, pad, w - pad * 2, h - pad * 2);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+    }
+
+    // Cool court-side cyan/teal LED apron framing the hardwood
+    ctx.fillStyle = '#082f49';
+    ctx.fillRect(bc.x - 28, bc.y - 28, bc.w + 56, bc.h + 56);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(bc.x - 28, bc.y - 28, bc.w + 56, bc.h + 56);
+
+    // Subtle colored team-side court apron bars
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(bc.x - 28, bc.y + 80, 10, bc.h - 160);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(bc.x + bc.w + 18, bc.y + 80, 10, bc.h - 160);
+
+    // 2. Pro Maple Hardwood Floorboards (crisp alternating honey/amber planks)
+    const plankW = 36;
+    const plankH = 12;
+    for (let bx = 0; bx < bc.w; bx += plankW) {
+      for (let by = 0; by < bc.h; by += plankH) {
+        const checker = ((Math.floor(bx / plankW) * 3 + Math.floor(by / plankH)) & 3);
+        ctx.fillStyle =
+          checker === 0
+            ? '#d98a36'
+            : checker === 1
+            ? '#cf7f2e'
+            : checker === 2
+            ? '#c77527'
+            : '#e09440';
+        ctx.fillRect(bc.x + bx, bc.y + by, Math.min(plankW, bc.w - bx), Math.min(plankH, bc.h - by));
+      }
+    }
+    // Soft glossy centerline reflection band
+    ctx.fillStyle = 'rgba(255, 250, 235, 0.08)';
+    ctx.fillRect(bc.x, bc.y + bc.h * 0.18, bc.w, bc.h * 0.18);
+
+    const cx = bc.x + bc.w / 2;
+    const cy = bc.y + bc.h / 2;
+    const keyW = 200;
+    const keyH = 216;
+    const leftHoopX = bc.x + 42;
+    const rightHoopX = bc.x + bc.w - 42;
+
+    // 3. Team-Colored Paint / Key Zones (Red defends left, Blue defends right)
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.78)';
+    ctx.fillRect(bc.x, cy - keyH / 2, keyW, keyH);
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.78)';
+    ctx.fillRect(bc.x + bc.w - keyW, cy - keyH / 2, keyW, keyH);
+
+    // Subtle shaded 3-point zone highlight inside arc so +2 vs +3 is crystal clear
+    ctx.save();
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(leftHoopX, cy, 230, -Math.PI * 0.48, Math.PI * 0.48);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rightHoopX, cy, 230, Math.PI * 0.52, Math.PI * 1.48);
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Crisp White Court Markings
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(bc.x, bc.y, bc.w, bc.h);
+    // Half-court line
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - 2, bc.y, 4, bc.h);
+    // Key boxes & free-throw semicircles
+    ctx.strokeRect(bc.x, cy - keyH / 2, keyW, keyH);
+    ctx.strokeRect(bc.x + bc.w - keyW, cy - keyH / 2, keyW, keyH);
+    ctx.beginPath();
+    ctx.arc(bc.x + keyW, cy, 68, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(bc.x + bc.w - keyW, cy, 68, Math.PI / 2, Math.PI * 1.5);
+    ctx.stroke();
+    // Free-throw lane hash ticks
+    for (const dy of [-86, -42, 42, 86]) {
+      ctx.fillRect(bc.x + keyW - 72, cy + dy - 2, 10, 4);
+      ctx.fillRect(bc.x + bc.w - keyW + 62, cy + dy - 2, 10, 4);
+    }
+
+    // Center Jump-Ball Circle & Bold PY-BASKET Emblem
+    ctx.fillStyle = '#0b172a';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 82, 0, Math.PI * 2);
+    ctx.fill();
+    drawPixelCircleStroke(ctx, cx, cy, 82, 4, '#ffffff');
+    drawPixelCircleStroke(ctx, cx, cy, 72, 2, '#f97316');
+    ctx.fillStyle = '#fb923c';
+    ctx.font = '700 22px "Silkscreen", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('PY', cx, cy - 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 12px "Silkscreen", monospace';
+    ctx.fillText('BASKET', cx, cy + 14);
+
+    // Subtle +3 labels outside the three-point arcs
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.font = '700 14px "Silkscreen", monospace';
+    ctx.fillText('+3', leftHoopX + 266, cy - 155);
+    ctx.fillText('+3', rightHoopX - 266, cy - 155);
+    ctx.fillText('+2', bc.x + 122, cy - 72);
+    ctx.fillText('+2', bc.x + bc.w - 122, cy - 72);
+
+    // 5. Glass Backboards, Steel Stanchions, Orange Rims & Net Mesh
+    for (const isLeft of [true, false]) {
+      const stanchX = isLeft ? bc.x - 20 : bc.x + bc.w + 4;
+      const rimX = isLeft ? leftHoopX : rightHoopX;
+      const boardX = isLeft ? bc.x + 16 : bc.x + bc.w - 24;
+
+      // Support base & arm
+      ctx.fillStyle = '#050811';
+      ctx.fillRect(stanchX, cy - 16, 16, 32);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(stanchX + 3, cy - 12, 10, 24);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(isLeft ? bc.x - 6 : bc.x + bc.w - 16, cy - 5, 24, 10);
+
+      // Clear Glass Backboard with orange shooter's square
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(boardX, cy - 42, 8, 84);
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(boardX, cy - 42, 8, 84);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(boardX + 1, cy - 12, 6, 24);
+
+      // Net lines underneath rim
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.8)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(rimX + Math.cos(ang) * 16, cy + Math.sin(ang) * 16);
+        ctx.lineTo(rimX + Math.cos(ang) * 7, cy + Math.sin(ang) * 7);
+        ctx.stroke();
+      }
+      // Heavy Orange Steel Rim
+      ctx.strokeStyle = '#090b10';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(rimX, cy, 17, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(rimX, cy, 17, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Court Baseline Sign
+    ctx.fillStyle = '#070d18';
+    ctx.fillRect(cx - 120, bc.y - 46, 240, 24);
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx - 120, bc.y - 46, 240, 24);
+    ctx.fillStyle = '#fb923c';
+    ctx.font = '700 11px "Silkscreen", monospace';
+    ctx.fillText('PY-BASKET · كرة السلة', cx, bc.y - 34);
+  }
+
+  private drawPyBasketDynamic(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const bc = sim.world.basketballCourtBounds;
+    if (!bc) return;
+    const cy = bc.y + bc.h / 2;
+    const pulse = (Math.floor(performance.now() / 360) & 1) === 0;
+    const ringCol = pulse ? 'rgba(251, 146, 60, 0.55)' : 'rgba(250, 204, 21, 0.25)';
+    drawPixelCircleStroke(ctx, bc.x + 42, cy, 22, 2, ringCol);
+    drawPixelCircleStroke(ctx, bc.x + bc.w - 42, cy, 22, 2, ringCol);
   }
 
   private bakeBrainQuizStage(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {

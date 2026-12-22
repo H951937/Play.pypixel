@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
 import http from 'http';
@@ -30,16 +31,103 @@ import type {
   PyArenaControlAction,
   PyRefKitColorId,
   ServerPopulationInfo,
-  TwentyFiveTrickId,
 } from './src/types/game.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'pypixelsa';
 const OWNER_USERNAME = (process.env.OWNER_USERNAME || 'H95').trim().toLowerCase();
+const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'hsamalahdl216@gmail.com').trim().toLowerCase();
 const RANKS_STORE_DIR = path.join(__dirname, 'data');
 const RANKS_STORE_PATH = path.join(RANKS_STORE_DIR, 'server-ranks.json');
+
+interface VerifiedFirebaseIdentity {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+}
+
+const GOOGLE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+let cachedGoogleCerts: Record<string, string> = {};
+let cachedGoogleCertsExpiry = 0;
+
+async function fetchGoogleCerts(forceRefresh = false): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (!forceRefresh && now < cachedGoogleCertsExpiry && Object.keys(cachedGoogleCerts).length > 0) {
+    return cachedGoogleCerts;
+  }
+  try {
+    const res = await fetch(GOOGLE_CERTS_URL);
+    if (!res.ok) return cachedGoogleCerts;
+    const data = (await res.json()) as Record<string, string>;
+    if (data && typeof data === 'object') {
+      cachedGoogleCerts = data;
+      const cacheControl = res.headers.get('cache-control') || '';
+      const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+      const maxAgeSec = maxAgeMatch ? Math.min(86400, Math.max(60, Number(maxAgeMatch[1]))) : 3600;
+      cachedGoogleCertsExpiry = now + maxAgeSec * 1000;
+    }
+  } catch {
+    // keep existing cache on transient network error
+  }
+  return cachedGoogleCerts;
+}
+
+async function verifyFirebaseIdToken(token: string): Promise<VerifiedFirebaseIdentity | null> {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as {
+      alg?: string;
+      kid?: string;
+    };
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+      iss?: string;
+      aud?: string;
+      sub?: string;
+      exp?: number;
+      iat?: number;
+      email?: string;
+      email_verified?: boolean;
+    };
+    if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) return null;
+    const expectedIss = `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (
+      payload.iss !== expectedIss ||
+      payload.aud !== FIREBASE_PROJECT_ID ||
+      typeof payload.sub !== 'string' ||
+      !payload.sub ||
+      typeof payload.exp !== 'number' ||
+      payload.exp <= nowSec ||
+      typeof payload.iat !== 'number' ||
+      payload.iat > nowSec + 60
+    ) {
+      return null;
+    }
+    let certs = await fetchGoogleCerts(false);
+    let cert = certs[header.kid];
+    if (!cert) {
+      certs = await fetchGoogleCerts(true);
+      cert = certs[header.kid];
+    }
+    if (!cert) return null;
+    const verifier = crypto.createVerify('RSA-SHA256');
+    verifier.update(`${parts[0]}.${parts[1]}`);
+    verifier.end();
+    if (!verifier.verify(cert, parts[2], 'base64url')) return null;
+    return {
+      uid: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '',
+      emailVerified: payload.email_verified === true,
+    };
+  } catch {
+    return null;
+  }
+}
 const TICK_RATE = 30;
 const BROADCAST_INTERVAL = 0.048; // ~20 Hz network snapshots backed by 30 Hz physics + 60 FPS client interpolation
 const AOI_PLAYER_THRESHOLD = 24;
@@ -66,6 +154,8 @@ interface ClientSession {
   ws: WebSocket;
   playerId: string;
   username: string;
+  verifiedUid: string;
+  verifiedEmail: string;
   isGuest: boolean;
   displayName: string;
   color: string;
@@ -193,7 +283,19 @@ class MultiplayerServer {
     } catch {
       this.rankStore = { customRanks: {}, accounts: {} };
     }
-    // Ensure canonical Owner H95 is always saved as owner + OP
+    // Ensure canonical Owner (hsamalahdl216@gmail.com / H95) is always saved as owner + OP
+    const ownerEmailKey = `e:${OWNER_EMAIL}`;
+    const existingEmail = this.rankStore.accounts[ownerEmailKey];
+    let dirty = false;
+    if (!existingEmail || existingEmail.rankId !== 'owner' || !existingEmail.isOp) {
+      this.rankStore.accounts[ownerEmailKey] = {
+        rankId: 'owner',
+        isOp: true,
+        muted: false,
+        coinsOverride: existingEmail?.coinsOverride,
+      };
+      dirty = true;
+    }
     const ownerKey = `u:${OWNER_USERNAME}`;
     const existing = this.rankStore.accounts[ownerKey];
     if (!existing || existing.rankId !== 'owner' || !existing.isOp) {
@@ -203,6 +305,9 @@ class MultiplayerServer {
         muted: false,
         coinsOverride: existing?.coinsOverride,
       };
+      dirty = true;
+    }
+    if (dirty) {
       this.saveRankStore();
     }
   }
@@ -222,9 +327,9 @@ class MultiplayerServer {
     return `id:${playerId}`;
   }
 
-  private isPrimaryOwner(username: string, isGuest = false): boolean {
-    const cleanUser = username.trim().toLowerCase();
-    return !isGuest && cleanUser === OWNER_USERNAME;
+  private isPrimaryOwner(client: ClientSession): boolean {
+    if (client.isGuest) return false;
+    return Boolean(client.verifiedEmail && client.verifiedEmail === OWNER_EMAIL);
   }
 
   private getAllRanksCatalog(): RankDefinition[] {
@@ -235,9 +340,13 @@ class MultiplayerServer {
   }
 
   private applyAccountStateToClient(client: ClientSession): void {
-    const isOwner = this.isPrimaryOwner(client.username, client.isGuest);
+    const isOwner = this.isPrimaryOwner(client);
     const key = this.getAccountStorageKey(client.username, client.playerId, client.isGuest);
-    const stored = this.rankStore.accounts[key] || this.rankStore.accounts[`id:${client.playerId}`];
+    const emailKey = client.verifiedEmail ? `e:${client.verifiedEmail}` : '';
+    const stored =
+      (emailKey ? this.rankStore.accounts[emailKey] : undefined) ||
+      this.rankStore.accounts[key] ||
+      this.rankStore.accounts[`id:${client.playerId}`];
 
     let rankId = isOwner ? 'owner' : stored?.rankId || 'player';
     const def = resolveRank(rankId, this.rankStore.customRanks);
@@ -389,6 +498,8 @@ class MultiplayerServer {
       ws,
       playerId: '',
       username: '',
+      verifiedUid: '',
+      verifiedEmail: '',
       isGuest: true,
       displayName: 'Player',
       color: '#22c55e',
@@ -732,70 +843,89 @@ class MultiplayerServer {
     if (type === 'hello') {
       const rawId = typeof msg.playerId === 'string' ? msg.playerId.trim().slice(0, 48) : '';
       if (!rawId) return;
+      const rawToken = typeof msg.idToken === 'string' ? msg.idToken.trim() : '';
 
-      let preservedRoomId: string | null = null;
+      const finalizeHello = (verified: VerifiedFirebaseIdentity | null) => {
+        if (client.ws.readyState !== WebSocket.OPEN) return;
 
-      // Evict any older/zombie socket for the same playerId before joining
-      for (const other of Array.from(this.allClients)) {
-        if (other !== client && other.playerId === rawId) {
-          if (other.roomId && other.roomId !== 'lobby') {
-            preservedRoomId = other.roomId;
-          }
-          this.leaveQueue(other);
-          this.leaveCurrentRoom(other, true);
-          other.playerId = '';
-          this.allClients.delete(other);
-          try {
-            other.ws.close(4000, 'Session replaced');
-          } catch {
-            // ignore
+        const effectiveIsGuest = Boolean(msg.isGuest);
+        const verifiedUid = !effectiveIsGuest && verified ? verified.uid : '';
+        const verifiedEmail =
+          !effectiveIsGuest && verified && verified.emailVerified ? verified.email : '';
+        const effectiveId = verifiedUid || rawId;
+
+        let preservedRoomId: string | null = null;
+
+        // Evict any older/zombie socket for the same playerId before joining
+        for (const other of Array.from(this.allClients)) {
+          if (other !== client && other.playerId === effectiveId) {
+            if (other.roomId && other.roomId !== 'lobby') {
+              preservedRoomId = other.roomId;
+            }
+            this.leaveQueue(other);
+            this.leaveCurrentRoom(other, true);
+            other.playerId = '';
+            this.allClients.delete(other);
+            try {
+              other.ws.close(4000, 'Session replaced');
+            } catch {
+              // ignore
+            }
           }
         }
+
+        client.playerId = effectiveId;
+        client.verifiedUid = verifiedUid;
+        client.verifiedEmail = verifiedEmail;
+        client.username =
+          typeof msg.username === 'string' ? msg.username.trim().slice(0, 24) : '';
+        client.isGuest = effectiveIsGuest;
+        client.displayName = sanitizeName(msg.displayName);
+        client.color = sanitizeColor(msg.color, '#22c55e');
+        client.kit = sanitizeKit(msg.kit);
+        client.hat = sanitizeHat(msg.hat);
+        client.skinColor = sanitizeColor(msg.skinColor, '#dfb48c');
+        client.hairStyle = sanitizeHairStyle(msg.hairStyle);
+        client.hairColor = sanitizeColor(msg.hairColor, '#141418');
+        client.number = sanitizeNumber(msg.number);
+        client.coins = Math.max(0, Math.min(99999999, Math.round(Number(msg.coins) || 150)));
+        this.applyAccountStateToClient(client);
+
+        const requestedRoomId =
+          typeof msg.reconnectRoomId === 'string' ? msg.reconnectRoomId.trim().slice(0, 64) : '';
+        const candidateRoomId =
+          requestedRoomId || preservedRoomId || this.lastMatchRoomByPlayerId.get(effectiveId) || '';
+        const candidateRoom =
+          candidateRoomId && candidateRoomId !== 'lobby' ? this.rooms.get(candidateRoomId) : undefined;
+
+        const targetRoom =
+          candidateRoom &&
+          (candidateRoom.id === 'open_world' ||
+            candidateRoom.id === 'potatoliga_pyarena' ||
+            candidateRoom.sim.phase !== 'ENDED')
+            ? candidateRoom
+            : this.rooms.get('lobby')!;
+
+        this.joinRoom(client, targetRoom);
+        this.sendJson(client.ws, {
+          type: 'welcome',
+          playerId: client.playerId,
+          roomId: targetRoom.id,
+        });
+        this.sendJson(client.ws, {
+          type: 'ranks_catalog',
+          ranks: this.getAllRanksCatalog(),
+        });
+        const acctKey = this.getAccountStorageKey(client.username, client.playerId, client.isGuest);
+        const hasCoinsOverride = this.rankStore.accounts[acctKey]?.coinsOverride !== undefined;
+        this.syncClientAccountPacket(client, hasCoinsOverride);
+      };
+
+      if (rawToken && !msg.isGuest) {
+        void verifyFirebaseIdToken(rawToken).then((verified) => finalizeHello(verified));
+      } else {
+        finalizeHello(null);
       }
-
-      client.playerId = rawId;
-      client.username =
-        typeof msg.username === 'string' ? msg.username.trim().slice(0, 24) : '';
-      client.isGuest = Boolean(msg.isGuest);
-      client.displayName = sanitizeName(msg.displayName);
-      client.color = sanitizeColor(msg.color, '#22c55e');
-      client.kit = sanitizeKit(msg.kit);
-      client.hat = sanitizeHat(msg.hat);
-      client.skinColor = sanitizeColor(msg.skinColor, '#dfb48c');
-      client.hairStyle = sanitizeHairStyle(msg.hairStyle);
-      client.hairColor = sanitizeColor(msg.hairColor, '#141418');
-      client.number = sanitizeNumber(msg.number);
-      client.coins = Math.max(0, Math.min(99999999, Math.round(Number(msg.coins) || 150)));
-      this.applyAccountStateToClient(client);
-
-      const requestedRoomId =
-        typeof msg.reconnectRoomId === 'string' ? msg.reconnectRoomId.trim().slice(0, 64) : '';
-      const candidateRoomId =
-        requestedRoomId || preservedRoomId || this.lastMatchRoomByPlayerId.get(rawId) || '';
-      const candidateRoom =
-        candidateRoomId && candidateRoomId !== 'lobby' ? this.rooms.get(candidateRoomId) : undefined;
-
-      const targetRoom =
-        candidateRoom &&
-        (candidateRoom.id === 'open_world' ||
-          candidateRoom.id === 'potatoliga_pyarena' ||
-          candidateRoom.sim.phase !== 'ENDED')
-          ? candidateRoom
-          : this.rooms.get('lobby')!;
-
-      this.joinRoom(client, targetRoom);
-      this.sendJson(client.ws, {
-        type: 'welcome',
-        playerId: client.playerId,
-        roomId: targetRoom.id,
-      });
-      this.sendJson(client.ws, {
-        type: 'ranks_catalog',
-        ranks: this.getAllRanksCatalog(),
-      });
-      const acctKey = this.getAccountStorageKey(client.username, client.playerId, client.isGuest);
-      const hasCoinsOverride = this.rankStore.accounts[acctKey]?.coinsOverride !== undefined;
-      this.syncClientAccountPacket(client, hasCoinsOverride);
       return;
     }
 
@@ -1058,16 +1188,6 @@ class MultiplayerServer {
       return;
     }
 
-    if (type === 'twenty_five_trick') {
-      if (!client.roomId) return;
-      const room = this.rooms.get(client.roomId);
-      if (!room || room.mode !== 'TWENTY_FIVE') return;
-      const validTricks = new Set(['header', 'double', 'rabona', 'heel', 'scorpion']);
-      if (typeof msg.trickId !== 'string' || !validTricks.has(msg.trickId)) return;
-      room.sim.triggerTwentyFiveTrick(client.playerId, msg.trickId as TwentyFiveTrickId);
-      return;
-    }
-
     if (type === 'quiz_answer') {
       if (!client.roomId) return;
       const room = this.rooms.get(client.roomId);
@@ -1317,7 +1437,7 @@ class MultiplayerServer {
       const grant = cmd === 'op';
       const target = this.findOnlineTarget(targetName);
       if (target) {
-        if (!grant && this.isPrimaryOwner(target.username, target.isGuest)) {
+        if (!grant && this.isPrimaryOwner(target)) {
           this.sendSystemFeedback(client, 'لا يمكن سحب صلاحية OP من الأونر الرئيسي.');
           return;
         }
@@ -1468,7 +1588,7 @@ class MultiplayerServer {
         this.sendSystemFeedback(client, `اللاعب "${targetName}" غير متصل حالياً.`);
         return;
       }
-      if (this.isPrimaryOwner(target.username, target.isGuest)) {
+      if (this.isPrimaryOwner(target)) {
         this.sendSystemFeedback(client, 'لا يمكن طرد الأونر الرئيسي.');
         return;
       }
@@ -1493,7 +1613,7 @@ class MultiplayerServer {
         this.sendSystemFeedback(client, `اللاعب "${targetName}" غير متصل حالياً.`);
         return;
       }
-      if (cmd === 'mute' && this.isPrimaryOwner(target.username, target.isGuest)) {
+      if (cmd === 'mute' && this.isPrimaryOwner(target)) {
         this.sendSystemFeedback(client, 'لا يمكن كتم الأونر الرئيسي.');
         return;
       }
@@ -1664,7 +1784,6 @@ class MultiplayerServer {
       chests: sim.chests,
       stadiums: room.mode === 'OPEN_WORLD' ? sim.stadiums : [],
       ...(pyArenaForSnap ? { pyArena: pyArenaForSnap } : {}),
-      ...(room.mode === 'TWENTY_FIVE' && sim.twentyFive ? { twentyFive: sim.twentyFive } : {}),
       ...(room.mode === 'BALL_TAG' && sim.ballTag ? { ballTag: sim.ballTag } : {}),
       ...(sanitizedBrainQuiz ? { brainQuiz: sanitizedBrainQuiz } : {}),
       soundEvents: sim.drainSoundEvents(),

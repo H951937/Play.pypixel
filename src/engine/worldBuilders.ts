@@ -128,15 +128,6 @@ export const LOBBY_NPCS: LobbyNpc[] = [
     subKey: 'npcSkyWarsSub',
   },
   {
-    id: 'TWENTY_FIVE',
-    x: 400,
-    y: 560,
-    color: '#f97316',
-    number: 25,
-    labelKey: 'npcTwentyFive',
-    subKey: 'npcTwentyFiveSub',
-  },
-  {
     id: 'BALL_TAG',
     x: 620,
     y: 465,
@@ -153,6 +144,15 @@ export const LOBBY_NPCS: LobbyNpc[] = [
     number: 30,
     labelKey: 'npcBrainQuiz',
     subKey: 'npcBrainQuizSub',
+  },
+  {
+    id: 'PY_BASKET',
+    x: 620,
+    y: 720,
+    color: '#f97316',
+    number: 23,
+    labelKey: 'npcPyBasket',
+    subKey: 'npcPyBasketSub',
   },
 ];
 
@@ -212,15 +212,6 @@ export function getTeamSpawn(mode: GameModeId, team: TeamId, world: WorldConfig)
       };
     }
   }
-  if (mode === 'TWENTY_FIVE') {
-    if (team === 'keeper') {
-      return { x: world.width / 2, y: 145 };
-    }
-    return {
-      x: world.width / 2 + (Math.random() - 0.5) * 340,
-      y: 520 + (Math.random() - 0.5) * 90,
-    };
-  }
   if (mode === 'BALL_TAG') {
     const angle = Math.random() * Math.PI * 2;
     const dist = 35 + Math.random() * 95;
@@ -233,6 +224,19 @@ export function getTeamSpawn(mode: GameModeId, team: TeamId, world: WorldConfig)
     return {
       x: world.width / 2 + (Math.random() - 0.5) * 240,
       y: world.height / 2 + (Math.random() - 0.5) * 140,
+    };
+  }
+  if (mode === 'PY_BASKET' && world.basketballCourtBounds) {
+    const bc = world.basketballCourtBounds;
+    if (team === 'blue') {
+      return {
+        x: bc.x + bc.w * 0.72 + (Math.random() - 0.5) * 70,
+        y: bc.y + bc.h * 0.5 + (Math.random() - 0.5) * 180,
+      };
+    }
+    return {
+      x: bc.x + bc.w * 0.28 + (Math.random() - 0.5) * 70,
+      y: bc.y + bc.h * 0.5 + (Math.random() - 0.5) * 180,
     };
   }
   if (mode.startsWith('ONE_NET')) {
@@ -626,34 +630,6 @@ export function buildWorldForMode(mode: GameModeId): {
     };
   }
 
-  if (mode === 'TWENTY_FIVE') {
-    const world: WorldConfig = {
-      width: 1040,
-      height: 820,
-      isVoidWorld: false,
-      oneNetGoal: {
-        x: 1040 / 2 - 120,
-        y: 64,
-        w: 240,
-        h: 48,
-      },
-      waitBox: { x: 1040 / 2 - 240, y: 820 / 2 - 240, w: 480, h: 480 },
-    };
-    balls.push({
-      id: 'twentyfive_ball',
-      x: 520,
-      y: 430,
-      vx: 0,
-      vy: 0,
-      radius: 14,
-      spin: 0,
-      lastTouchId: null,
-      lastTouchTeam: null,
-      squash: 0,
-    });
-    return { world, blocks, beds, generators, chests, stadiums, balls };
-  }
-
   if (mode === 'BALL_TAG') {
     const world: WorldConfig = {
       width: 1120,
@@ -705,6 +681,39 @@ export function buildWorldForMode(mode: GameModeId): {
       stadiums,
       balls,
     };
+  }
+
+  if (mode === 'PY_BASKET') {
+    const world: WorldConfig = {
+      width: 1400,
+      height: 880,
+      isVoidWorld: false,
+      basketballCourtBounds: {
+        x: 100,
+        y: 100,
+        w: 1200,
+        h: 680,
+      },
+      waitBox: {
+        x: 1400 / 2 - 240,
+        y: 880 / 2 - 240,
+        w: 480,
+        h: 480,
+      },
+    };
+    balls.push({
+      id: 'py_basket_ball',
+      x: 700,
+      y: 440,
+      vx: 0,
+      vy: 0,
+      radius: 14,
+      spin: 0,
+      lastTouchId: null,
+      lastTouchTeam: null,
+      squash: 0,
+    });
+    return { world, blocks, beds, generators, chests, stadiums, balls };
   }
 
   if (mode.startsWith('ONE_NET')) {
