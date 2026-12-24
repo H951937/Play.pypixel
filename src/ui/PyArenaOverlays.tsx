@@ -54,6 +54,7 @@ import {
   sanitizePyArenaImageInput,
 } from '../engine/pyArenaUtils';
 import { Language, TRANSLATIONS } from '../i18n/translations';
+import { BundesligaPotatoScorebug } from './LaLigaScoreboard';
 import { drawCharacter } from '../render/pixelRenderer';
 import {
   EntityPlayer,
@@ -164,46 +165,16 @@ export function PyArenaBroadcastScoreboard({
   const halfLabel = pyArena.half === 2 ? t.secondHalf : t.firstHalf;
 
   return (
-    <div className="fixed top-[54px] left-1/2 -translate-x-1/2 z-20 max-w-[96vw] pointer-events-none select-none">
-      <div className="h-10 bg-[#0b1322]/95 border border-cyan-300/20 rounded-xl shadow-[0_6px_18px_rgba(2,6,23,0.45)] flex items-stretch overflow-hidden">
-        <div
-          dir="ltr"
-          className="px-2.5 bg-gradient-to-b from-teal-500 to-cyan-600 text-white flex items-center justify-center shrink-0 select-none"
-        >
-          <span className="font-pixel text-[11px] font-black tracking-tight text-white leading-none">
-            PP
-          </span>
-        </div>
-
-        {/* Home Team */}
-        <div className="flex items-center gap-2 px-2.5 sm:px-3 bg-[#0f172a]/85">
-          <span className="w-1.5 h-5 rounded-full shrink-0" style={{ backgroundColor: pyArena.teamA.color }} />
-          <span className="font-bold text-xs sm:text-sm text-white max-w-[96px] truncate">
-            {pyArena.teamA.name}
-          </span>
-          <span className="font-mono-num text-base font-black text-white ps-1">{pyArena.teamA.score}</span>
-        </div>
-
-        {/* Match Clock */}
-        <div className="px-2.5 sm:px-3 bg-[#070d18] border-x border-cyan-300/15 flex flex-col items-center justify-center min-w-[68px]">
-          <span className="font-mono-num text-xs sm:text-sm font-black text-cyan-300 leading-none">
-            {formatHalfClock(pyArena.clockRemaining)}
-          </span>
-          <span className="text-[9px] font-bold text-slate-300 leading-tight mt-0.5 whitespace-nowrap">
-            {halfLabel}
-          </span>
-        </div>
-
-        {/* Away Team */}
-        <div className="flex items-center gap-2 px-2.5 sm:px-3 bg-[#0f172a]/85">
-          <span className="font-mono-num text-base font-black text-white pe-1">{pyArena.teamB.score}</span>
-          <span className="font-bold text-xs sm:text-sm text-white max-w-[96px] truncate">
-            {pyArena.teamB.name}
-          </span>
-          <span className="w-1.5 h-5 rounded-full shrink-0" style={{ backgroundColor: pyArena.teamB.color }} />
-        </div>
-      </div>
-    </div>
+    <BundesligaPotatoScorebug
+      clockText={formatHalfClock(pyArena.clockRemaining)}
+      homeName={pyArena.teamA.name}
+      homeScore={pyArena.teamA.score}
+      homeColor={pyArena.teamA.color || '#0052a5'}
+      awayName={pyArena.teamB.name}
+      awayScore={pyArena.teamB.score}
+      awayColor={pyArena.teamB.color || '#d40014'}
+      subLabel={halfLabel}
+    />
   );
 }
 
@@ -2345,7 +2316,7 @@ export function PyArenaMonitorModal({
             ctx.fillStyle = pl.color || '#22c55e';
             ctx.fillRect(Math.round(px - 5), Math.round(py - 5), 10, 10);
             ctx.fillStyle = '#ffffff';
-            ctx.font = '700 8px "Silkscreen", monospace';
+            ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(String(pl.number), px, py);

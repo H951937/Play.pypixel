@@ -223,6 +223,11 @@ export default function App() {
   const t = TRANSLATIONS[lang];
   const isRtl = lang === 'ar';
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
+  }, [lang, isRtl]);
+
   const triggerControlToast = useCallback((msg: string) => {
     setControlToastMsg(msg);
     if (controlToastTimerRef.current) {

@@ -2104,7 +2104,6 @@ export class GameSimulation {
         if (Math.hypot(ball.x - leftHoopX, ball.y - hoopY) < 21) {
           this.triggerGoalCelebration('#f97316', leftHoopX, hoopY, bc.x, bc.y, bc.w, bc.h);
           this.pendingSounds.push('goal');
-          this.spawnParticles(leftHoopX, hoopY, '#f97316', 14, 120);
           ball.x = leftHoopX + 36;
           ball.y = hoopY;
           ball.vx = 48;
@@ -2114,7 +2113,6 @@ export class GameSimulation {
         if (Math.hypot(ball.x - rightHoopX, ball.y - hoopY) < 21) {
           this.triggerGoalCelebration('#f97316', rightHoopX, hoopY, bc.x, bc.y, bc.w, bc.h);
           this.pendingSounds.push('goal');
-          this.spawnParticles(rightHoopX, hoopY, '#f97316', 14, 120);
           ball.x = rightHoopX - 36;
           ball.y = hoopY;
           ball.vx = -48;
@@ -2166,8 +2164,6 @@ export class GameSimulation {
           const col = pts === 3 ? '#facc15' : TEAM_COLORS[scoringTeam];
           this.triggerGoalCelebration(col, hoopX, hoopY, bc.x, bc.y, bc.w, bc.h);
           this.pendingSounds.push('goal');
-          this.spawnParticles(hoopX, hoopY, pts === 3 ? '#facc15' : '#f97316', pts === 3 ? 28 : 18, 160);
-          this.shakeIntensity = Math.max(this.shakeIntensity, pts === 3 ? 6 : 4);
           this.bannerText = scorer
             ? `${pts === 3 ? '3PT! +3' : '+2!'} · ${scorer.name}`
             : pts === 3
@@ -2258,8 +2254,6 @@ export class GameSimulation {
       !human || Math.hypot(human.x - (st.x + st.width / 2), human.y - (st.y + st.height / 2)) < st.width * 1.15;
     if (nearHuman) {
       this.triggerGoalCelebration(TEAM_COLORS[scoringTeam], goalX, goalY, st.x, st.y, st.width, st.height);
-    } else {
-      this.spawnParticles(goalX, goalY, TEAM_COLORS[scoringTeam], 18, 150);
     }
 
     if (st.redScore >= 5 || st.blueScore >= 5) {
@@ -3094,77 +3088,17 @@ export class GameSimulation {
     teamColor: string,
     goalX: number,
     goalY: number,
-    pitchX = 0,
-    pitchY = 0,
-    pitchW = this.world.width,
-    pitchH = this.world.height
+    _pitchX = 0,
+    _pitchY = 0,
+    _pitchW = this.world.width,
+    _pitchH = this.world.height
   ): void {
-    this.shakeIntensity = Math.max(this.shakeIntensity, 15);
+    // Sound-only goal celebration (confetti/fireworks disabled)
     this.goalCelebrationTimer = 3.6;
     this.goalCelebrationColor = teamColor || '#facc15';
     this.goalCelebrationX = goalX;
     this.goalCelebrationY = goalY;
     this.goalSeq += 1;
-
-    // Goal-mouth celebratory burst + corner/stand confetti cannons
-    this.spawnParticles(goalX, goalY, teamColor, 26, 210);
-    this.spawnConfettiBurst(goalX, goalY - 10, teamColor, 34, 240, 120, 290);
-    this.spawnConfettiBurst(goalX, goalY - 90, teamColor, 22, 190, 90, 250);
-    this.spawnConfettiBurst(goalX, goalY + 90, teamColor, 22, 190, 90, 250);
-
-    // Additional stadium touchline, stand & center-pitch confetti cannons
-    if (pitchW > 0 && pitchH > 0) {
-      const centerX = pitchX + pitchW / 2;
-      const centerY = pitchY + pitchH / 2;
-      this.spawnConfettiBurst(centerX - pitchW * 0.25, pitchY - 10, teamColor, 16, 170, 60, 210);
-      this.spawnConfettiBurst(centerX + pitchW * 0.25, pitchY - 10, teamColor, 16, 170, 60, 210);
-      this.spawnConfettiBurst(centerX - pitchW * 0.25, pitchY + pitchH + 10, teamColor, 16, 170, 110, 260);
-      this.spawnConfettiBurst(centerX + pitchW * 0.25, pitchY + pitchH + 10, teamColor, 16, 170, 110, 260);
-      this.spawnConfettiBurst(centerX, centerY - 60, teamColor, 20, 260, 80, 240);
-      this.spawnConfettiBurst(centerX - pitchW * 0.18, centerY, teamColor, 16, 210, 90, 220);
-      this.spawnConfettiBurst(centerX + pitchW * 0.18, centerY, teamColor, 16, 210, 90, 220);
-    }
-  }
-
-  private spawnConfettiBurst(
-    x: number,
-    y: number,
-    primaryColor: string,
-    count: number,
-    spreadVx: number,
-    upVyMin: number,
-    upVyMax: number
-  ): void {
-    const palette = [
-      primaryColor || '#22c55e',
-      '#fde047',
-      '#ffffff',
-      '#22c55e',
-      '#38bdf8',
-      '#f97316',
-    ];
-    for (let i = 0; i < count; i++) {
-      if (this.particles.length >= 380) {
-        this.particles.shift();
-      }
-      const life = 1.45 + Math.random() * 1.15;
-      this.particles.push({
-        x: x + (Math.random() - 0.5) * 28,
-        y: y + (Math.random() - 0.5) * 28,
-        vx: (Math.random() - 0.5) * 2 * spreadVx,
-        vy: -(upVyMin + Math.random() * (upVyMax - upVyMin)),
-        life,
-        maxLife: life,
-        size: 4 + Math.floor(Math.random() * 4),
-        color: palette[i % palette.length],
-        kind: 'confetti',
-        gravity: 210 + Math.random() * 75,
-        drag: 0.965,
-        phase: Math.random() * Math.PI * 2,
-        wobbleAmp: 26 + Math.random() * 34,
-        spinSpeed: 8 + Math.random() * 9,
-      });
-    }
   }
 
   private spawnParticles(x: number, y: number, color: string, count: number, speed: number): void {

@@ -65,11 +65,18 @@ const FLAG_SPRITE_CACHE = new Map<string, HTMLCanvasElement>();
 const CHEER_FLAG_SPRITE_CACHE = new Map<CheerFlagId, HTMLCanvasElement>();
 let FONTS_READY_VERSION = 0;
 
-if (typeof document !== 'undefined' && document.fonts?.ready) {
-  document.fonts.ready
+if (typeof document !== 'undefined' && document.fonts?.load) {
+  Promise.allSettled([
+    document.fonts.load('400 12px "Unbounded"'),
+    document.fonts.load('700 12px "Unbounded"'),
+    document.fonts.load('400 12px "Thmanyah Sans"'),
+    document.fonts.load('700 12px "Thmanyah Sans"'),
+    document.fonts.ready,
+  ])
     .then(() => {
       NAMETAG_CACHE.clear();
       EMOTE_BUBBLE_CACHE.clear();
+      NPC_COUNT_CACHE.clear();
       FONTS_READY_VERSION += 1;
     })
     .catch(() => {});
@@ -361,7 +368,7 @@ function getOrBuildEmoteBubble(
   const def = EMOTE_BY_ID[emoteId];
   if (!def) return null;
 
-  const font = '700 10px "Silkscreen", "Cairo", sans-serif';
+  const font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
   const measure = document.createElement('canvas').getContext('2d');
   if (!measure) return null;
   measure.font = font;
@@ -453,9 +460,9 @@ function getOrBuildNametag(
   const boxH = Math.round(14 * s);
   const c = document.createElement('canvas');
   const mctx = c.getContext('2d')!;
-  const rankFont = `700 ${Math.round(10 * s)}px "Cairo", "Silkscreen", monospace`;
-  const nameFont = `700 ${Math.round(11 * s)}px "Cairo", sans-serif`;
-  const numFont = `700 ${Math.round(10 * s)}px "Silkscreen", "JetBrains Mono", monospace`;
+  const rankFont = `700 ${Math.round(10 * s)}px "Unbounded", "Thmanyah Sans", sans-serif`;
+  const nameFont = `700 ${Math.round(11 * s)}px "Unbounded", "Thmanyah Sans", sans-serif`;
+  const numFont = `700 ${Math.round(10 * s)}px "Unbounded", "Thmanyah Sans", "JetBrains Mono", sans-serif`;
 
   mctx.font = rankFont;
   const rankW = hasRank ? Math.ceil(mctx.measureText(rankText).width) : 0;
@@ -1490,7 +1497,7 @@ function getOrBuildNpcCountBadge(
   if (cached) return cached;
 
   const text = `${count} ${unitLabel}`;
-  const font = '700 10px "Cairo", "Silkscreen", monospace';
+  const font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
   const c = document.createElement('canvas');
   const mctx = c.getContext('2d')!;
   mctx.font = font;
@@ -1745,7 +1752,7 @@ function drawUniqueNpc(
     ctx.fillStyle = '#090b10';
     ctx.fillRect(-15, 25, 30, 14);
     ctx.fillStyle = '#fde047';
-    ctx.font = '700 10px "Silkscreen", monospace';
+    ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('[E]', 0, 32);
@@ -3288,10 +3295,10 @@ export class PixelRenderer {
 
       const fitFont = (txt: string, maxW: number): string => {
         for (const sz of [15, 14, 13, 12]) {
-          ctx.font = `700 ${sz}px "Cairo", sans-serif`;
+          ctx.font = `700 ${sz}px "Unbounded", "Thmanyah Sans", sans-serif`;
           if (ctx.measureText(txt).width <= maxW) return ctx.font;
         }
-        return '700 12px "Cairo", sans-serif';
+        return '700 12px "Unbounded", "Thmanyah Sans", sans-serif';
       };
 
       const maxTextW = bw - 40;
@@ -3919,7 +3926,7 @@ export class PixelRenderer {
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(752, 358, 84, 80);
       ctx.fillStyle = '#4ade80';
-      ctx.font = '700 8px "Silkscreen", monospace';
+      ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('TEAM GATE', 794, 398);
@@ -3992,7 +3999,7 @@ export class PixelRenderer {
         ctx.fillRect(512, 1213, 160, 14);
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(676, 1200, 12, 40);
-        ctx.font = '700 10px "Silkscreen", monospace';
+        ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffffff';
         ctx.fillText('PYARENA COACH', 592, 1222);
@@ -4011,7 +4018,7 @@ export class PixelRenderer {
         ctx.fillStyle = '#475569';
         ctx.fillRect(460, 2180, 210, 24);
       }
-      ctx.font = '700 22px "Silkscreen", monospace';
+      ctx.font = '700 22px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(248, 250, 252, 0.55)';
       ctx.fillText('P  PARKING', 404, 774);
@@ -4035,7 +4042,7 @@ export class PixelRenderer {
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(wx, 632, 34, 28);
       }
-      ctx.font = '700 12px "Silkscreen", monospace';
+      ctx.font = '700 12px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
       ctx.fillText('PRESS & MEDIA ANNEX', 420, 560);
@@ -4095,7 +4102,7 @@ export class PixelRenderer {
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 2;
       ctx.strokeRect(3330, 88, 280, 26);
-      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#7dd3fc';
@@ -4154,7 +4161,7 @@ export class PixelRenderer {
       ctx.fillStyle = '#090d16';
       ctx.fillRect(3340, 554, 260, 22);
       ctx.fillStyle = '#bef264';
-      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('TENNIS COURT · ملعب التنس', 3470, 565);
@@ -4173,7 +4180,7 @@ export class PixelRenderer {
       ctx.fillRect(tp.x + 80, tp.y - 62, 240, 26);
       ctx.fillStyle = '#16a34a';
       ctx.fillRect(tp.x + 86, tp.y - 56, 228, 14);
-      ctx.font = '700 11px "Silkscreen", monospace';
+      ctx.font = '700 11px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#86efac';
       ctx.fillText('RESERVE PITCH · ملعب رديف', tp.x + tp.w / 2, tp.y - 50);
@@ -4248,7 +4255,7 @@ export class PixelRenderer {
         ctx.fillStyle = '#090d16';
         ctx.fillRect(bc.x + 140, bc.y - 32, 280, 22);
         ctx.fillStyle = '#fb923c';
-        ctx.font = '700 10px "Silkscreen", monospace';
+        ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('BASKETBALL · كرة السلة', bc.x + bc.w / 2, bc.y - 21);
@@ -4284,7 +4291,7 @@ export class PixelRenderer {
         ctx.fillStyle = '#16a34a';
         ctx.fillRect(1620, 2642, 120, 10);
         ctx.fillStyle = '#f8fafc';
-        ctx.font = '700 8px "Silkscreen", monospace';
+        ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('MERCH KIOSK', 1680, 2622);
@@ -4295,7 +4302,7 @@ export class PixelRenderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(1810, 2888, 220, 26);
         ctx.fillStyle = '#86efac';
-        ctx.font = '700 10px "Silkscreen", monospace';
+        ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.fillText('FAN ZONE · الفان زون', 1920, 2901);
       }
 
@@ -4347,7 +4354,7 @@ export class PixelRenderer {
         ctx.strokeStyle = '#f59e0b';
         ctx.lineWidth = 2;
         ctx.strokeRect(2485, 2468, 280, 24);
-        ctx.font = '700 10px "Silkscreen", monospace';
+        ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#fde047';
@@ -4373,7 +4380,7 @@ export class PixelRenderer {
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(gx, 1814, 38, 32);
       }
-      ctx.font = '700 13px "Silkscreen", monospace';
+      ctx.font = '700 13px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
       ctx.fillText('ACADEMY & CLUBHOUSE', 3430, 1718);
@@ -4425,7 +4432,7 @@ export class PixelRenderer {
       ctx.fillRect(1846, 2144, 148, 44);
       ctx.fillStyle = '#0b111c';
       ctx.fillRect(1852, 2150, 136, 32);
-      ctx.font = '700 12px "Silkscreen", monospace';
+      ctx.font = '700 12px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#86efac';
@@ -4463,7 +4470,7 @@ export class PixelRenderer {
           ctx.fillStyle = '#38bdf8';
           ctx.fillRect(wx, ky + kh - 28, 34, 24);
         }
-        ctx.font = '700 12px "Silkscreen", monospace';
+        ctx.font = '700 12px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.fillStyle = '#ffffff';
         ctx.fillText(title, kx + kw / 2, ky + 34);
       };
@@ -4483,7 +4490,7 @@ export class PixelRenderer {
         ctx.fillRect(1510, 2174, 220, 4);
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(1516, 2182, 208, 16);
-        ctx.font = '700 8px "Silkscreen", monospace';
+        ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#86efac';
@@ -4516,7 +4523,7 @@ export class PixelRenderer {
         ctx.fillRect(fgX + 24, 2146, 92, 30);
         ctx.fillStyle = '#0b111c';
         ctx.fillRect(fgX + 28, 2150, 84, 22);
-        ctx.font = '700 10px "Silkscreen", monospace';
+        ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#86efac';
@@ -4979,7 +4986,7 @@ export class PixelRenderer {
       ctx.fillRect(2888, 326, 80, 10);
 
       // Architectural Room Signboards above doorways
-      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#fcd34d';
@@ -5039,7 +5046,7 @@ export class PixelRenderer {
       ctx.fillRect(1890, 718, 60, 48);
       drawPixelCircleStroke(ctx, 1920, 742, 26, 3, '#22c55e');
       drawPixelCircleStroke(ctx, 1920, 742, 20, 2, '#eab308');
-      ctx.font = '700 13px "Silkscreen", monospace';
+      ctx.font = '700 13px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#f8fafc';
@@ -5078,7 +5085,7 @@ export class PixelRenderer {
       ctx.fillRect(1810, 778, 220, 22);
       ctx.fillStyle = '#0b111c';
       ctx.fillRect(1816, 782, 208, 14);
-      ctx.font = '700 9px "Silkscreen", monospace';
+      ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.fillStyle = '#86efac';
       ctx.fillText('POTATOLIGA · PY ARENA', 1920, 789);
 
@@ -5090,7 +5097,7 @@ export class PixelRenderer {
         ctx.fillRect(pxBay + 4, 838, 32, 30);
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(pxBay + 14, 844, 12, 8);
-        ctx.font = '700 7px "Silkscreen", monospace';
+        ctx.font = '700 7px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.fillStyle = '#cbd5e1';
         ctx.fillText('PHOTO', pxBay + 20, 861);
       }
@@ -5155,12 +5162,12 @@ export class PixelRenderer {
 
       ctx.fillStyle = '#f8fafc';
       drawPixelCircleStroke(ctx, atrX + 184, fyTop + 28, 16, 3, '#ffffff');
-      ctx.font = '700 13px "Silkscreen", monospace';
+      ctx.font = '700 13px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('PY', atrX + 184, fyTop + 29);
 
-      ctx.font = '700 32px "Silkscreen", monospace';
+      ctx.font = '700 32px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillText('PY ARENA', atrX + 216, fyTop + 31);
@@ -5174,7 +5181,7 @@ export class PixelRenderer {
       ctx.fillRect(rightPylonCx - 26, fyTop + 44, 52, 52);
       ctx.fillStyle = '#15803d';
       ctx.fillRect(rightPylonCx - 22, fyTop + 48, 44, 44);
-      ctx.font = '700 18px "Silkscreen", monospace';
+      ctx.font = '700 18px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
       ctx.fillText('PY', rightPylonCx, fyTop + 71);
@@ -5191,7 +5198,7 @@ export class PixelRenderer {
       ctx.fillRect(1760, fyTop + 58, 320, 26);
       ctx.fillStyle = '#0b111c';
       ctx.fillRect(1768, fyTop + 62, 304, 18);
-      ctx.font = '700 12px "Silkscreen", monospace';
+      ctx.font = '700 12px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.fillStyle = '#86efac';
       ctx.fillText('POTATOLIGA · MAIN ENTRANCE', 1920, fyTop + 71);
       for (const tx of [1792, 1852, 1988, 2048]) {
@@ -5215,7 +5222,7 @@ export class PixelRenderer {
         ctx.fillRect(fgX - 4, fyTop + 57, 148, 22);
         ctx.fillStyle = '#0b111c';
         ctx.fillRect(fgX, fyTop + 60, 140, 16);
-        ctx.font = '700 10px "Silkscreen", monospace';
+        ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#86efac';
@@ -5299,7 +5306,7 @@ export class PixelRenderer {
       ctx.fillStyle = '#eab308';
       ctx.fillRect(2638, 806, 26, 8);
       ctx.fillRect(2884, 806, 26, 8);
-      ctx.font = '700 7px "Silkscreen", monospace';
+      ctx.font = '700 7px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#86efac';
@@ -5420,7 +5427,7 @@ export class PixelRenderer {
       ctx.fillStyle = '#090b10';
       ctx.fillRect(bx + 22, by + 20, 152, 16);
       ctx.fillStyle = '#38bdf8';
-      ctx.font = '700 8px "Silkscreen", monospace';
+      ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('COMMENTARY BOOTH', bx + 98, by + 28);
@@ -5488,7 +5495,7 @@ export class PixelRenderer {
       ctx.save();
       ctx.translate(ultras.x + ultras.w - 15, ultras.y + ultras.h / 2);
       ctx.rotate(-Math.PI / 2);
-      ctx.font = '700 15px "Silkscreen", monospace';
+      ctx.font = '700 15px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffffff';
@@ -5758,7 +5765,7 @@ export class PixelRenderer {
       drawVipLoungeWing(vip.x + 14, 386, 2);
       drawVipLoungeWing(2038, 548, 3);
 
-      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#facc15';
@@ -5795,7 +5802,7 @@ export class PixelRenderer {
         ctx.fillStyle = kx % 3 === 0 ? '#22c55e' : kx % 3 === 1 ? '#facc15' : '#38bdf8';
         ctx.fillRect(cbx + 18 + kx * 21, cby + 37, 14, 18);
       }
-      ctx.font = '700 9px "Silkscreen", monospace';
+      ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.fillStyle = '#4ade80';
       ctx.fillText('CONTROL ROOM', cb.x - 4, cby + 17);
 
@@ -5875,7 +5882,7 @@ export class PixelRenderer {
     ctx.fillRect(p.x, p.y - 90, 526, 16);
     ctx.fillRect(2034, p.y - 90, 526, 16);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 9px "Silkscreen", monospace';
+    ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const lx of [p.x + 135, p.x + 370, p.x + p.w - 370, p.x + p.w - 135]) {
@@ -6048,7 +6055,7 @@ export class PixelRenderer {
             octx.fillRect(4 + endW + 2, 5, trimW, bh - 10);
             octx.fillRect(bw - 6 - endW - trimW, 5, trimW, bh - 10);
 
-            octx.font = `700 ${isWide ? 10 : 8}px "Silkscreen", monospace`;
+            octx.font = `700 ${isWide ? 10 : 8}px "Unbounded", "Thmanyah Sans", sans-serif`;
             octx.textAlign = 'center';
             octx.textBaseline = 'middle';
             octx.fillStyle = blinkPhase === 0 ? '#fde047' : '#86efac';
@@ -6081,7 +6088,7 @@ export class PixelRenderer {
               octx.fillRect(baseX + blockW * 3, 4, blockW, bh - 8);
             }
 
-            octx.font = `700 ${isWide ? 11 : 10}px "Silkscreen", monospace`;
+            octx.font = `700 ${isWide ? 11 : 10}px "Unbounded", "Thmanyah Sans", sans-serif`;
             octx.textAlign = 'center';
             octx.textBaseline = 'middle';
             octx.fillStyle = '#ffffff';
@@ -6113,10 +6120,10 @@ export class PixelRenderer {
 
             octx.textAlign = 'center';
             octx.textBaseline = 'middle';
-            octx.font = `700 ${isWide ? 9 : 7}px "Silkscreen", monospace`;
+            octx.font = `700 ${isWide ? 9 : 7}px "Unbounded", "Thmanyah Sans", sans-serif`;
             octx.fillStyle = '#fde047';
             octx.fillText('Potatoliga26-27', Math.floor(bw / 2), isWide ? 8 : 7, safeLeagueW);
-            octx.font = `700 ${isWide ? 8 : 7}px "Silkscreen", monospace`;
+            octx.font = `700 ${isWide ? 8 : 7}px "Unbounded", "Thmanyah Sans", sans-serif`;
             octx.fillStyle = blinkPhase === 0 ? '#ffffff' : '#fca5a5';
             octx.fillText(
               'Welcome to our league',
@@ -6294,7 +6301,7 @@ export class PixelRenderer {
         jctx.fillRect(ox + 5 * s, oy + 11 * s, s, s);
         if (badgeNum && s >= 3) {
           jctx.fillStyle = trimCol;
-          jctx.font = '700 8px "Silkscreen", monospace';
+          jctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
           jctx.textAlign = 'center';
           jctx.textBaseline = 'middle';
           jctx.fillText(badgeNum, ox + Math.round(5.5 * s), oy + Math.round(6 * s));
@@ -6345,7 +6352,7 @@ export class PixelRenderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(1634, 84, 138, 22);
         ctx.fillStyle = pulse ? '#ffffff' : colA;
-        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(`[E] / TAP: ${pa.teamA.name}`, 1703, 95);
@@ -6373,7 +6380,7 @@ export class PixelRenderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(2068, 84, 138, 22);
         ctx.fillStyle = pulse ? '#ffffff' : colB;
-        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(`[E] / TAP: ${pa.teamB.name}`, 2137, 95);
@@ -6419,7 +6426,7 @@ export class PixelRenderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(884, 74, 132, 20);
         ctx.fillStyle = pulse ? '#ffffff' : '#fde047';
-        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('[E] / TAP: REF KITS', 950, 84);
@@ -6493,7 +6500,7 @@ export class PixelRenderer {
       ctx.fillStyle = '#090b10';
       ctx.fillRect(cb.x - 24, cb.y + 38, 48, 18);
       ctx.fillStyle = '#4ade80';
-      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('[E] CTRL', cb.x, cb.y + 47);
@@ -6554,7 +6561,7 @@ export class PixelRenderer {
         ctx.fillRect(sx + 2, sy + 2, 2, 2);
       }
       ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 5px "Silkscreen", monospace';
+      ctx.font = '700 5px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${pa.teamA.score}-${pa.teamB.score}`, sx + sw / 2 + 2, sy + 3.5);
@@ -6566,7 +6573,7 @@ export class PixelRenderer {
       ctx.fillStyle = isLiveComm ? ((blinkPhase & 1) === 0 ? '#ef4444' : '#dc2626') : '#334155';
       ctx.fillRect(1112, 522, 70, 14);
       ctx.fillStyle = isLiveComm ? '#ffffff' : '#94a3b8';
-      ctx.font = '700 8px "Silkscreen", monospace';
+      ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(isLiveComm ? 'ON AIR' : 'OFF AIR', 1147, 529);
@@ -6598,7 +6605,7 @@ export class PixelRenderer {
           ctx.lineWidth = 1.5;
           ctx.strokeRect(itemCoords.x - 42, 620, 84, 18);
           ctx.fillStyle = '#ffffff';
-          ctx.font = '700 8px "Silkscreen", monospace';
+          ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(itemCoords.label, itemCoords.x, 629);
@@ -6626,7 +6633,7 @@ export class PixelRenderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(2375, 2224, 160, 22);
         ctx.fillStyle = pulse ? '#ffffff' : '#86efac';
-        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('[E] / TAP: FAN STORE', 2455, 2235);
@@ -6644,13 +6651,13 @@ export class PixelRenderer {
       ctx.fillRect(1966, 2498, 70, 22);
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(1876, 2498, 88, 22);
-      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffffff';
       ctx.fillText(`${pa.teamA.score} - ${pa.teamB.score}`, 1920, 2506);
       ctx.fillStyle = '#fde047';
-      ctx.font = '700 7px "Silkscreen", monospace';
+      ctx.font = '700 7px "Unbounded", "Thmanyah Sans", sans-serif';
       const mins = String(Math.floor(pa.clockRemaining / 60)).padStart(2, '0');
       const secs = String(Math.floor(pa.clockRemaining % 60)).padStart(2, '0');
       ctx.fillText(`H${pa.half} ${mins}:${secs}`, 1920, 2516);
@@ -6665,7 +6672,7 @@ export class PixelRenderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(1612, 2658, 136, 20);
         ctx.fillStyle = '#86efac';
-        ctx.font = '700 8px "Silkscreen", monospace';
+        ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.fillText('[E] FAN STORE', 1680, 2668);
       }
     }
@@ -6679,7 +6686,7 @@ export class PixelRenderer {
       ctx.lineWidth = 2;
       ctx.strokeRect(2520, 2536, 160, 22);
       ctx.fillStyle = pulse ? '#ffffff' : '#fde047';
-      ctx.font = '700 9px "Silkscreen", monospace';
+      ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('[E] / TAP: MENU', 2600, 2547);
@@ -6762,7 +6769,7 @@ export class PixelRenderer {
           ctx.fillStyle = '#ef4444';
           ctx.fillRect(sx + 6 + b * 4, sy + sh - 4 - bh, 2, bh);
         }
-        ctx.font = '700 7px "Silkscreen", monospace';
+        ctx.font = '700 7px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#ffffff';
@@ -6770,12 +6777,12 @@ export class PixelRenderer {
       } else {
         ctx.fillStyle = '#141c2c';
         ctx.fillRect(sx + 4, sy + 4, sw - 8, sh - 8);
-        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#f87171';
         ctx.fillText('YOUTUBE', sx + sw / 2, sy + sh / 2 - 8);
-        ctx.font = '700 7px "Silkscreen", monospace';
+        ctx.font = '700 7px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.fillStyle = '#94a3b8';
         ctx.fillText('CLICK / [E]', sx + sw / 2, sy + sh / 2 + 8);
       }
@@ -6805,7 +6812,7 @@ export class PixelRenderer {
       ctx.lineWidth = 1;
       ctx.strokeRect(midX - 33, sy + 4, 66, sh - 8);
 
-      ctx.font = '700 22px "Silkscreen", monospace';
+      ctx.font = '700 22px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffffff';
@@ -6813,11 +6820,11 @@ export class PixelRenderer {
 
       const mins = String(Math.floor(pa.clockRemaining / 60)).padStart(2, '0');
       const secs = String(Math.floor(pa.clockRemaining % 60)).padStart(2, '0');
-      ctx.font = '700 8px "Silkscreen", monospace';
+      ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.fillStyle = '#fde047';
       ctx.fillText(`H${pa.half} ${mins}:${secs}`, midX, sy + sh - 16);
 
-      ctx.font = '700 8px "Silkscreen", monospace';
+      ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.fillStyle = '#ffffff';
       ctx.fillText(pa.teamA.name.slice(0, 8), sx + 4 + halfW / 2, sy + sh - 13, halfW - 6);
       ctx.fillText(pa.teamB.name.slice(0, 8), sx + sw - 4 - halfW / 2, sy + sh - 13, halfW - 6);
@@ -6853,11 +6860,11 @@ export class PixelRenderer {
         const scalePulse = Math.floor(tSec * 8) % 2 === 0;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = scalePulse ? '700 22px "Silkscreen", monospace' : '700 20px "Silkscreen", monospace';
+        ctx.font = scalePulse ? '700 22px "Unbounded", "Thmanyah Sans", sans-serif' : '700 20px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.fillStyle = scalePulse ? '#fde047' : '#ffffff';
         ctx.fillText('GOAL! · قول!', sx + sw / 2, sy + Math.floor(sh * 0.4));
 
-        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.fillStyle = '#86efac';
         const infoLine = cs.lastGoalScorer
           ? `${cs.lastGoalTeamName || pa.teamA.name} · ${cs.lastGoalScorer}`
@@ -6873,7 +6880,7 @@ export class PixelRenderer {
         ctx.strokeRect(sx + 5, sy + 5, sw - 10, sh - 10);
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(sx + 7, sy + 7, sw - 14, 16);
-        ctx.font = '700 8px "Silkscreen", monospace';
+        ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#fde047';
@@ -6886,7 +6893,7 @@ export class PixelRenderer {
           3,
           20,
           '#ffffff',
-          '700 12px "Silkscreen", "Cairo", sans-serif'
+          '700 12px "Unbounded", "Thmanyah Sans", sans-serif'
         );
       } else {
         drawScoreboardTile(sx, sy, sw, sh);
@@ -6900,7 +6907,7 @@ export class PixelRenderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(2694, 824, 160, 22);
         ctx.fillStyle = pulse ? '#ffffff' : '#86efac';
-        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('[E] / TAP: SCREEN', 2774, 835);
@@ -6933,12 +6940,12 @@ export class PixelRenderer {
           ctx.strokeStyle = '#38bdf8';
           ctx.lineWidth = 1.5;
           ctx.strokeRect(sx + 6, sy + 6, sw - 12, sh - 12);
-          ctx.font = '700 9px "Silkscreen", monospace';
+          ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#7dd3fc';
           ctx.fillText('PHOTO SCREEN', sx + sw / 2, sy + sh / 2 - 7);
-          ctx.font = '700 7px "Silkscreen", monospace';
+          ctx.font = '700 7px "Unbounded", "Thmanyah Sans", sans-serif';
           ctx.fillStyle = '#94a3b8';
           ctx.fillText('CLICK / [E]', sx + sw / 2, sy + sh / 2 + 9);
         }
@@ -6958,7 +6965,7 @@ export class PixelRenderer {
           3,
           17,
           '#ffffff',
-          '700 11px "Silkscreen", "Cairo", sans-serif'
+          '700 11px "Unbounded", "Thmanyah Sans", sans-serif'
         );
       } else {
         // Default Exterior Mode: 'date' (Match Date & Fixture)
@@ -6966,11 +6973,11 @@ export class PixelRenderer {
         ctx.fillRect(sx, sy, sw, sh);
         ctx.fillStyle = '#14532d';
         ctx.fillRect(sx + 3, sy + 3, sw - 6, 18);
-        ctx.font = '700 8px "Silkscreen", monospace';
+        ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#86efac';
-        ctx.fillText('MATCHDAY · موعد المباراة', sx + sw / 2, sy + 12);
+        ctx.fillText('MATCHDAY · موعد المبـاراة', sx + sw / 2, sy + 12);
 
         drawWrappedScreenText(
           es?.dateText || 'FRI 20:00 · PYARENA',
@@ -6980,12 +6987,12 @@ export class PixelRenderer {
           2,
           16,
           '#fde047',
-          '700 10px "Silkscreen", "Cairo", sans-serif'
+          '700 10px "Unbounded", "Thmanyah Sans", sans-serif'
         );
 
         ctx.fillStyle = '#111827';
         ctx.fillRect(sx + 3, sy + sh - 18, sw - 6, 15);
-        ctx.font = '700 8px "Silkscreen", monospace';
+        ctx.font = '700 8px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.fillStyle = '#e2e8f0';
         ctx.fillText(
           `${pa.teamA.name.slice(0, 7)}  ${pa.teamA.score}-${pa.teamB.score}  ${pa.teamB.name.slice(0, 7)}`,
@@ -7003,7 +7010,7 @@ export class PixelRenderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(1540, 2212, 160, 22);
         ctx.fillStyle = pulse ? '#ffffff' : '#86efac';
-        ctx.font = '700 9px "Silkscreen", monospace';
+        ctx.font = '700 9px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('[E] / TAP: SCREEN', 1620, 2223);
@@ -7337,12 +7344,10 @@ export class PixelRenderer {
     }
   }
 
-  private updateStadiumFireworks(sim: GameSimulation, viewW: number, viewH: number, dt: number): void {
+  private updateStadiumFireworks(sim: GameSimulation, _viewW: number, _viewH: number, dt: number): void {
     if (sim.goalSeq !== this.lastGoalSeq) {
       this.lastGoalSeq = sim.goalSeq;
-      if (sim.goalCelebrationTimer > 0) {
-        this.spawnGoalFireworkShow(sim, viewW, viewH);
-      }
+      // Goal fireworks disabled — sound only
     }
     this.localFireworkShake = Math.max(0, this.localFireworkShake - dt * 14);
     if (this.goalFlashTimer > 0) {
@@ -7754,17 +7759,17 @@ export class PixelRenderer {
     drawPixelCircleStroke(ctx, cx, cy, 82, 4, '#ffffff');
     drawPixelCircleStroke(ctx, cx, cy, 72, 2, '#f97316');
     ctx.fillStyle = '#fb923c';
-    ctx.font = '700 22px "Silkscreen", monospace';
+    ctx.font = '700 22px "Unbounded", "Thmanyah Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('PY', cx, cy - 12);
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 12px "Silkscreen", monospace';
+    ctx.font = '700 12px "Unbounded", "Thmanyah Sans", sans-serif';
     ctx.fillText('BASKET', cx, cy + 14);
 
     // Subtle +3 labels outside the three-point arcs
     ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-    ctx.font = '700 14px "Silkscreen", monospace';
+    ctx.font = '700 14px "Unbounded", "Thmanyah Sans", sans-serif';
     ctx.fillText('+3', leftHoopX + 266, cy - 155);
     ctx.fillText('+3', rightHoopX - 266, cy - 155);
     ctx.fillText('+2', bc.x + 122, cy - 72);
@@ -7823,7 +7828,7 @@ export class PixelRenderer {
     ctx.lineWidth = 2;
     ctx.strokeRect(cx - 120, bc.y - 46, 240, 24);
     ctx.fillStyle = '#fb923c';
-    ctx.font = '700 11px "Silkscreen", monospace';
+    ctx.font = '700 11px "Unbounded", "Thmanyah Sans", sans-serif';
     ctx.fillText('PY-BASKET · كرة السلة', cx, bc.y - 34);
   }
 
@@ -7891,7 +7896,7 @@ export class PixelRenderer {
         ctx.lineWidth = 4;
         ctx.strokeRect(st.x - 14, st.y - 14, st.width + 28, st.height + 28);
       }
-      ctx.font = '700 12px "Silkscreen", monospace';
+      ctx.font = '700 12px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#090b10';
       ctx.fillText(
@@ -7980,7 +7985,7 @@ export class PixelRenderer {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(gx + 8, gy + 8, 4, 4);
       if (gen.stored > 0) {
-        ctx.font = '700 10px "Silkscreen", monospace';
+        ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#090b10';
         ctx.fillText(String(gen.stored), gen.x + 1, gen.y - 15);
@@ -8004,7 +8009,7 @@ export class PixelRenderer {
           ctx.fillStyle = '#090b10';
           ctx.fillRect(Math.round(sp.x - 26), Math.round(sp.y + 18), 52, 14);
           ctx.fillStyle = '#fde047';
-          ctx.font = '700 10px "Silkscreen", monospace';
+          ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('[E] SHOP', Math.round(sp.x), Math.round(sp.y + 25));
@@ -8028,7 +8033,7 @@ export class PixelRenderer {
           ctx.fillStyle = '#090b10';
           ctx.fillRect(Math.round(ch.x - 13), cy - 16, 26, 13);
           ctx.fillStyle = '#fde047';
-          ctx.font = '700 10px "Silkscreen", monospace';
+          ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('[E]', Math.round(ch.x), cy - 9);

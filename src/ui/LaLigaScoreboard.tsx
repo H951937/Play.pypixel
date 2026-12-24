@@ -10,6 +10,160 @@ function formatClock(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  return r * 0.299 + g * 0.587 + b * 0.114 > 175;
+}
+
+function shortTeamCode(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return 'TM';
+  const hasArabic = /[\u0600-\u06FF]/.test(trimmed);
+  if (hasArabic) return trimmed.slice(0, 6);
+  return trimmed.replace(/\s+/g, '').slice(0, 3).toUpperCase();
+}
+
+export function BundesligaPotatoScorebug({
+  clockText,
+  homeName,
+  homeScore,
+  homeColor,
+  awayName,
+  awayScore,
+  awayColor,
+  subLabel,
+  wsConnected = true,
+  onHide,
+  hideTitle,
+}: {
+  clockText: string;
+  homeName: string;
+  homeScore: string | number;
+  homeColor: string;
+  awayName: string;
+  awayScore: string | number;
+  awayColor: string;
+  subLabel?: string;
+  wsConnected?: boolean;
+  onHide?: () => void;
+  hideTitle?: string;
+}) {
+  const homeLight = isLightHex(homeColor);
+  const awayLight = isLightHex(awayColor);
+
+  return (
+    <div className="fixed top-[52px] right-3 z-20 max-w-[96vw] pointer-events-none select-none">
+      <div dir="ltr" className="flex items-start gap-1">
+        {onHide && (
+          <button
+            type="button"
+            onClick={onHide}
+            title={hideTitle}
+            aria-label={hideTitle}
+            className="pointer-events-auto w-6 h-[22px] bg-[#242424]/90 hover:bg-[#3a3a3a] text-slate-300 hover:text-white flex items-center justify-center cursor-pointer shrink-0 shadow"
+          >
+            <EyeOff className="w-3 h-3" />
+          </button>
+        )}
+
+        {!wsConnected && (
+          <div className="px-1.5 h-[22px] bg-amber-950/90 border border-amber-400/50 flex items-center text-[9px] font-bold text-amber-300">
+            ...
+          </div>
+        )}
+
+        <div className="flex flex-col shadow-[0_6px_18px_rgba(0,0,0,0.45)]">
+          {/* Main 3-column Bundesliga bar */}
+          <div className="flex items-stretch">
+            {/* Left column: Dark clock bar + White simplified black PotatoLiga logo square */}
+            <div className="w-[62px] sm:w-[70px] flex flex-col shrink-0">
+              <div className="h-[22px] bg-[#242424] flex items-center justify-center px-1">
+                <span className="font-mono-num text-[11px] sm:text-[12px] font-bold text-white leading-none tracking-tight">
+                  {clockText}
+                </span>
+              </div>
+              <div className="h-[42px] bg-[#f4f4f4] flex items-center justify-center overflow-hidden">
+                <img
+                  src="/assets/aistudio/________2_20261224102323_8992cf5a.png"
+                  alt="PotatoLiga"
+                  className="w-full h-full object-contain scale-[3.3] -translate-x-[3%] brightness-0"
+                  draggable={false}
+                />
+              </div>
+            </div>
+
+            {/* Home Team solid column */}
+            <div
+              className="min-w-[54px] sm:min-w-[62px] h-[64px] px-1.5 flex flex-col items-center justify-between py-1.5 shrink-0"
+              style={{ backgroundColor: homeColor }}
+            >
+              <span
+                className={`text-[10px] sm:text-[11px] font-bold leading-none whitespace-nowrap ${
+                  homeLight ? 'text-slate-950' : 'text-white'
+                }`}
+              >
+                {shortTeamCode(homeName)}
+              </span>
+              <span
+                className={`font-mono-num text-[28px] sm:text-[32px] font-bold leading-none ${
+                  homeLight ? 'text-slate-950' : 'text-white'
+                }`}
+              >
+                {homeScore}
+              </span>
+            </div>
+
+            {/* Away Team solid column */}
+            <div
+              className="min-w-[54px] sm:min-w-[62px] h-[64px] px-1.5 flex flex-col items-center justify-between py-1.5 shrink-0"
+              style={{ backgroundColor: awayColor }}
+            >
+              <span
+                className={`text-[10px] sm:text-[11px] font-bold leading-none whitespace-nowrap ${
+                  awayLight ? 'text-slate-950' : 'text-white'
+                }`}
+              >
+                {shortTeamCode(awayName)}
+              </span>
+              <span
+                className={`font-mono-num text-[28px] sm:text-[32px] font-bold leading-none ${
+                  awayLight ? 'text-slate-950' : 'text-white'
+                }`}
+              >
+                {awayScore}
+              </span>
+            </div>
+          </div>
+
+          {/* Detached thin colored accent strips under team boxes */}
+          <div className="flex items-center mt-[2px]">
+            <div className="w-[62px] sm:w-[70px] flex items-center justify-center shrink-0">
+              {subLabel ? (
+                <span className="text-[8px] font-bold leading-none px-1.5 py-[2px] bg-[#242424]/95 text-slate-200 whitespace-nowrap">
+                  {subLabel}
+                </span>
+              ) : null}
+            </div>
+            <div
+              className="min-w-[54px] sm:min-w-[62px] flex-1 h-[4px]"
+              style={{ backgroundColor: homeColor }}
+            />
+            <div
+              className="min-w-[54px] sm:min-w-[62px] flex-1 h-[4px]"
+              style={{ backgroundColor: awayColor }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LaLigaBugEmblem() {
   return (
     <div
@@ -369,47 +523,57 @@ export function LaLigaScoreboard({
     );
   }
 
-  // PY-basket dedicated basketball scoreboard (/21 target + clock)
+  // PY-basket dedicated Bundesliga × PotatoLiga scoreboard
   if (hud.mode === 'PY_BASKET') {
     const redScore = hud.scores.red || 0;
     const blueScore = hud.scores.blue || 0;
     return (
-      <div className="fixed top-[52px] left-1/2 -translate-x-1/2 z-20 max-w-[96vw] pointer-events-none select-none">
-        <div className="h-9 bg-[#0b1322]/95 border border-orange-400/40 rounded-xl shadow-[0_6px_18px_rgba(2,6,23,0.45)] flex items-stretch overflow-hidden">
-          <div
-            dir="ltr"
-            className="px-2.5 bg-gradient-to-b from-orange-500 to-amber-600 text-slate-950 flex items-center justify-center shrink-0 select-none"
-          >
-            <span className="font-pixel text-[10px] font-black leading-none">PY-B</span>
-          </div>
-          <div className="flex items-center gap-2 px-2.5 sm:px-3 bg-[#0f141d]">
-            <span className="w-1.5 h-5 bg-[#ef4444] shrink-0" />
-            <span className="font-bold text-xs text-white whitespace-nowrap">{t.teamRed}</span>
-            <span className="font-mono-num text-base font-black text-white ps-0.5">{redScore}</span>
-          </div>
-          <div className="px-2.5 bg-[#070d18] border-x border-orange-300/20 flex flex-col items-center justify-center leading-none min-w-[60px]">
-            <span className="font-mono-num text-xs font-black text-orange-300">
-              {hud.timeRemaining > 0 ? formatClock(hud.timeRemaining) : 'LIVE'}
-            </span>
-            <span className="font-mono-num text-[9px] font-bold text-slate-400">/ 21</span>
-          </div>
-          <div className="flex items-center gap-2 px-2.5 sm:px-3 bg-[#0f141d]">
-            <span className="font-mono-num text-base font-black text-white pe-0.5">{blueScore}</span>
-            <span className="font-bold text-xs text-white whitespace-nowrap">{t.teamBlue}</span>
-            <span className="w-1.5 h-5 bg-[#3b82f6] shrink-0" />
-          </div>
-          {eyeButton}
-        </div>
-      </div>
+      <BundesligaPotatoScorebug
+        clockText={hud.timeRemaining > 0 ? formatClock(hud.timeRemaining) : 'LIVE'}
+        homeName={lang === 'ar' ? 'الأحمر' : 'RED'}
+        homeScore={redScore}
+        homeColor="#d40014"
+        awayName={lang === 'ar' ? 'الأزرق' : 'BLU'}
+        awayScore={blueScore}
+        awayColor="#0052a5"
+        subLabel="/ 21"
+        wsConnected={wsConnected}
+        onHide={onToggleHidden}
+        hideTitle={t.hideScoreboard}
+      />
     );
   }
 
-  // STANDARD 2-TEAM LALIGA BROADCAST BUG (Soccer, Bridge, Open World 20-Stadiums)
+  // SOCCER (Classic + 1v1/2v2/3v3 Duels) Bundesliga × PotatoLiga scoreboard
+  const isSoccerMode =
+    hud.mode === 'SOCCER' ||
+    hud.mode === 'DUEL_SOCCER_1V1' ||
+    hud.mode === 'DUEL_SOCCER_2V2' ||
+    hud.mode === 'DUEL_SOCCER_3V3';
+
   const redRow = hud.scoreboardRows.find((r) => r.label === 'Red');
   const blueRow = hud.scoreboardRows.find((r) => r.label === 'Blue');
   const homeScore = redRow ? redRow.value : String(hud.scores.red || 0);
   const awayScore = blueRow ? blueRow.value : String(hud.scores.blue || 0);
 
+  if (isSoccerMode) {
+    return (
+      <BundesligaPotatoScorebug
+        clockText={hud.timeRemaining > 0 ? formatClock(hud.timeRemaining) : 'LIVE'}
+        homeName={lang === 'ar' ? 'الأحمر' : 'RED'}
+        homeScore={homeScore}
+        homeColor="#d40014"
+        awayName={lang === 'ar' ? 'الأزرق' : 'BLU'}
+        awayScore={awayScore}
+        awayColor="#0052a5"
+        wsConnected={wsConnected}
+        onHide={onToggleHidden}
+        hideTitle={t.hideScoreboard}
+      />
+    );
+  }
+
+  // STANDARD 2-TEAM LALIGA BROADCAST BUG (Bridge, Open World 20-Stadiums — untouched)
   return (
     <div className="fixed top-[54px] left-1/2 -translate-x-1/2 z-20 max-w-[96vw] pointer-events-none select-none">
       <div className="h-9 bg-[#0b1322]/95 border border-cyan-300/20 rounded-xl shadow-[0_6px_18px_rgba(2,6,23,0.45)] flex items-stretch overflow-hidden">
