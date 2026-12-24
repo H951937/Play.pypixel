@@ -154,6 +154,46 @@ export const LOBBY_NPCS: LobbyNpc[] = [
     labelKey: 'npcPyBasket',
     subKey: 'npcPyBasketSub',
   },
+  {
+    id: 'ROCKET_GHALABA',
+    x: 980,
+    y: 720,
+    color: '#0ea5e9',
+    number: 66,
+    labelKey: 'npcRocketGhalaba',
+    subKey: 'npcRocketGhalabaSub',
+  },
+  {
+    id: 'AHLAM_ALASR',
+    x: 500,
+    y: 560,
+    color: '#f43f5e',
+    number: 44,
+    labelKey: 'npcAhlamAlAsr',
+    subKey: 'npcAhlamAlAsrSub',
+  },
+];
+
+export const ROCKET_BOOST_PADS: { id: string; x: number; y: number }[] = [
+  { id: 'pad_nw', x: 250, y: 200 },
+  { id: 'pad_ne', x: 1270, y: 200 },
+  { id: 'pad_sw', x: 250, y: 720 },
+  { id: 'pad_se', x: 1270, y: 720 },
+  { id: 'pad_mid_n', x: 760, y: 210 },
+  { id: 'pad_mid_s', x: 760, y: 710 },
+];
+
+export const AHLAM_SPAWN_POINTS: { x: number; y: number }[] = [
+  { x: 180, y: 180 },
+  { x: 1260, y: 180 },
+  { x: 180, y: 780 },
+  { x: 1260, y: 780 },
+  { x: 720, y: 160 },
+  { x: 720, y: 800 },
+  { x: 220, y: 480 },
+  { x: 1220, y: 480 },
+  { x: 520, y: 310 },
+  { x: 920, y: 650 },
 ];
 
 export const BOT_NAMES = [
@@ -196,6 +236,10 @@ export function getTeamSpawn(mode: GameModeId, team: TeamId, world: WorldConfig)
   }
   if (mode === 'DUEL_BRIDGE_1V1') {
     return team === 'red' ? { x: 180, y: 360 } : { x: 1100, y: 360 };
+  }
+  if (mode === 'AHLAM_ALASR') {
+    const sp = AHLAM_SPAWN_POINTS[Math.floor(Math.random() * AHLAM_SPAWN_POINTS.length)];
+    return { x: sp.x + (Math.random() - 0.5) * 40, y: sp.y + (Math.random() - 0.5) * 40 };
   }
   if (world.pitchBounds) {
     const p = world.pitchBounds;
@@ -713,6 +757,76 @@ export function buildWorldForMode(mode: GameModeId): {
       lastTouchTeam: null,
       squash: 0,
     });
+    return { world, blocks, beds, generators, chests, stadiums, balls };
+  }
+
+  if (mode === 'ROCKET_GHALABA') {
+    const pitchW = 1240;
+    const pitchH = 680;
+    const padX = 140;
+    const padY = 120;
+    const world: WorldConfig = {
+      width: pitchW + padX * 2,
+      height: pitchH + padY * 2,
+      isVoidWorld: false,
+      pitchBounds: {
+        x: padX,
+        y: padY,
+        w: pitchW,
+        h: pitchH,
+        goalH: 220,
+      },
+      waitBox: {
+        x: (pitchW + padX * 2) / 2 - 240,
+        y: (pitchH + padY * 2) / 2 - 240,
+        w: 480,
+        h: 480,
+      },
+    };
+    balls.push({
+      id: 'rocket_ball',
+      x: world.width / 2,
+      y: world.height / 2,
+      vx: 0,
+      vy: 0,
+      radius: 26,
+      spin: 0,
+      lastTouchId: null,
+      lastTouchTeam: null,
+      squash: 0,
+    });
+    return { world, blocks, beds, generators, chests, stadiums, balls };
+  }
+
+  if (mode === 'AHLAM_ALASR') {
+    const w = 1440;
+    const h = 960;
+    const world: WorldConfig = {
+      width: w,
+      height: h,
+      isVoidWorld: false,
+      solidRects: [
+        // Central floating couch/block cover
+        { x: 650, y: 430, w: 140, h: 100 },
+        // Four dream-arena L/wall pillars
+        { x: 320, y: 240, w: 110, h: 48 },
+        { x: 1010, y: 240, w: 110, h: 48 },
+        { x: 320, y: 672, w: 110, h: 48 },
+        { x: 1010, y: 672, w: 110, h: 48 },
+        // Mid side bunkers
+        { x: 340, y: 430, w: 54, h: 100 },
+        { x: 1046, y: 430, w: 54, h: 100 },
+        // Top/bottom small blocks
+        { x: 684, y: 220, w: 72, h: 52 },
+        { x: 684, y: 688, w: 72, h: 52 },
+      ],
+      waitBox: {
+        x: w / 2 - 220,
+        y: h / 2 - 200,
+        w: 440,
+        h: 400,
+      },
+    };
     return { world, blocks, beds, generators, chests, stadiums, balls };
   }
 

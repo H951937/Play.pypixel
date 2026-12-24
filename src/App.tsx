@@ -5,6 +5,7 @@ import {
   Check,
   Compass,
   Copy,
+  EyeOff,
   Film,
   Globe,
   HeadphoneOff,
@@ -58,8 +59,10 @@ import { LaLigaScoreboard } from './ui/LaLigaScoreboard';
 import { LoginScreen } from './ui/LoginScreen';
 import { PPIntroSplash } from './ui/PPIntroSplash';
 import {
+  AhlamAlAsrHud,
   BallTagOverlay,
   BrainQuizOverlay,
+  RocketGhalabaHud,
 } from './ui/MiniGamesOverlays';
 import {
   BedWarsShopModal,
@@ -115,6 +118,7 @@ export default function App() {
   const [controlInitialTab, setControlInitialTab] = useState<'fx' | 'music' | 'scoreboard' | 'lineup' | 'gates' | 'screens'>('fx');
   const [showPyZoneModal, setShowPyZoneModal] = useState(false);
   const [showRefKitModal, setShowRefKitModal] = useState(false);
+  const [refBarOpen, setRefBarOpen] = useState(true);
   const [showBoothNotebook, setShowBoothNotebook] = useState(false);
   const [showBoothScreen, setShowBoothScreen] = useState(false);
   const [showFanStoreModal, setShowFanStoreModal] = useState(false);
@@ -292,6 +296,8 @@ export default function App() {
       BALL_TAG: t.npcBallTag,
       BRAIN_QUIZ: t.npcBrainQuiz,
       PY_BASKET: t.npcPyBasket,
+      ROCKET_GHALABA: t.npcRocketGhalaba,
+      AHLAM_ALASR: t.npcAhlamAlAsr,
       _players: lang === 'ar' ? 'لاعب' : 'Online',
     }),
     [t, lang]
@@ -979,6 +985,10 @@ export default function App() {
             }
           : input.consumeInput();
 
+        if (!modalOpen && adapter.simulation.mode === 'AHLAM_ALASR' && aimAngleRef.current !== null) {
+          consumed.aimAngle = aimAngleRef.current;
+        }
+
         if (!modalOpen && consumed.hotbarSlot !== hotbarSlotRef.current) {
           setHotbarSlot(consumed.hotbarSlot);
         }
@@ -1211,6 +1221,7 @@ export default function App() {
   cheerFlagIdRef.current = cheerFlagId;
   const hotbarSlotRef = useRef(hotbarSlot);
   hotbarSlotRef.current = hotbarSlot;
+  const aimAngleRef = useRef<number | null>(null);
 
   const activeReplayClip = useMemo(
     () => goalReplays.find((c) => c.id === activeReplayId) || null,
@@ -1414,13 +1425,35 @@ export default function App() {
           }
           if (e.pointerType === 'touch') return;
           if (e.button === 0) {
-            if (adapterRef.current?.simulation.world.isVoidWorld) {
+            const curMode = adapterRef.current?.simulation.mode;
+            if (
+              adapterRef.current?.simulation.world.isVoidWorld ||
+              curMode === 'AHLAM_ALASR' ||
+              curMode === 'ROCKET_GHALABA'
+            ) {
               inputRef.current.triggerAction();
             } else {
               inputRef.current.startActionCharge();
             }
           }
           if (e.button === 2) inputRef.current.triggerPlace();
+        }}
+        onPointerMove={(e) => {
+          if (
+            adapterRef.current?.simulation.mode === 'AHLAM_ALASR' &&
+            rendererRef.current &&
+            canvasRef.current
+          ) {
+            const human = adapterRef.current.simulation.getHuman();
+            if (human) {
+              const { x: wx, y: wy } = rendererRef.current.screenToWorld(
+                canvasRef.current,
+                e.clientX,
+                e.clientY
+              );
+              aimAngleRef.current = Math.atan2(wy - human.y, wx - human.x);
+            }
+          }
         }}
         onPointerUp={(e) => {
           if (e.pointerType !== 'touch' && e.button === 0) {
@@ -1976,7 +2009,7 @@ export default function App() {
         </div>
       )}
 
-      {hud?.mode === 'POTATOLIGA_PYARENA' && hud.nearbyRefRack && !isAnyModalOpen && (
+      {hud?.mode === 'POTATOLIGA_PYARENA' && hud.nearbyRefRack && !showTouch && !isAnyModalOpen && (
         <div className="fixed bottom-32 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
           <button
             type="button"
@@ -2098,83 +2131,141 @@ export default function App() {
           </div>
         )}
 
-      {/* Referee 3-Slot Action Inventory + Remove Ref Kit Button when wearing a Referee Kit */}
+      {/* Referee 3-Slot Action Bar (edge-docked so it never blocks the center pitch or player) */}
       {hud?.mode === 'POTATOLIGA_PYARENA' &&
         !activeReplayClip &&
         adapterRef.current?.simulation.getHuman()?.pyRefKit && (
           <div
-            className={`fixed ${
-              showTouch ? 'bottom-[136px] sm:bottom-[148px]' : 'bottom-4'
-            } left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 pointer-events-auto select-none max-w-[96vw] overflow-x-auto no-scrollbar`}
+            dir="ltr"
+            className={`fixed z-20 pointer-events-auto select-none flex items-center gap-1.5 ${
+              showTouch
+                ? 'top-[52px] left-3 max-w-[calc(100vw-210px)]'
+                : 'bottom-3 right-3'
+            }`}
           >
-            <div dir="ltr" className="flex items-center gap-1.5 bg-[#0b0e14]/95 border-2 border-amber-400 p-1.5 shadow-xl">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.unlock();
-                  adapterRef.current?.triggerRefAction('yellow');
-                }}
-                className="relative w-[68px] h-[54px] bg-[#1a202c] border-2 border-yellow-400/70 hover:border-yellow-300 flex flex-col items-center justify-center gap-1 cursor-pointer"
-              >
-                <span className="absolute top-0.5 start-1 font-mono-num text-[9px] text-slate-400 leading-none">
-                  1
-                </span>
-                <span className="w-4 h-6 bg-yellow-400 border border-black block shadow-sm" />
-                <span className="text-[9px] font-bold text-yellow-200 leading-none truncate max-w-[60px]">
-                  {t.refYellowCard}
-                </span>
-              </button>
+            {refBarOpen ? (
+              <div className="flex items-center gap-1 bg-[#0b0e14]/92 border-2 border-amber-400/90 p-1 shadow-xl">
+                <button
+                  type="button"
+                  title={t.refYellowCard}
+                  aria-label={t.refYellowCard}
+                  onClick={() => {
+                    soundEngine.unlock();
+                    adapterRef.current?.triggerRefAction('yellow');
+                  }}
+                  className={`relative bg-[#1a202c] border border-yellow-400/75 hover:border-yellow-300 flex items-center justify-center gap-1 cursor-pointer active:scale-95 ${
+                    showTouch ? 'w-8 h-8' : 'h-9 px-2.5'
+                  }`}
+                >
+                  {!showTouch && (
+                    <span className="font-mono-num text-[9px] text-slate-400 leading-none">1</span>
+                  )}
+                  <span className="w-3 h-[18px] bg-yellow-400 border border-black block shadow-sm shrink-0" />
+                  {!showTouch && (
+                    <span className="text-[10px] font-bold text-yellow-200 leading-none whitespace-nowrap">
+                      {t.refYellowCard}
+                    </span>
+                  )}
+                </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.unlock();
-                  adapterRef.current?.triggerRefAction('red');
-                }}
-                className="relative w-[68px] h-[54px] bg-[#1a202c] border-2 border-red-500/70 hover:border-red-400 flex flex-col items-center justify-center gap-1 cursor-pointer"
-              >
-                <span className="absolute top-0.5 start-1 font-mono-num text-[9px] text-slate-400 leading-none">
-                  2
-                </span>
-                <span className="w-4 h-6 bg-red-500 border border-black block shadow-sm" />
-                <span className="text-[9px] font-bold text-red-200 leading-none truncate max-w-[60px]">
-                  {t.refRedCard}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  title={t.refRedCard}
+                  aria-label={t.refRedCard}
+                  onClick={() => {
+                    soundEngine.unlock();
+                    adapterRef.current?.triggerRefAction('red');
+                  }}
+                  className={`relative bg-[#1a202c] border border-red-500/75 hover:border-red-400 flex items-center justify-center gap-1 cursor-pointer active:scale-95 ${
+                    showTouch ? 'w-8 h-8' : 'h-9 px-2.5'
+                  }`}
+                >
+                  {!showTouch && (
+                    <span className="font-mono-num text-[9px] text-slate-400 leading-none">2</span>
+                  )}
+                  <span className="w-3 h-[18px] bg-red-500 border border-black block shadow-sm shrink-0" />
+                  {!showTouch && (
+                    <span className="text-[10px] font-bold text-red-200 leading-none whitespace-nowrap">
+                      {t.refRedCard}
+                    </span>
+                  )}
+                </button>
 
+                <button
+                  type="button"
+                  title={t.refWhistle}
+                  aria-label={t.refWhistle}
+                  onClick={() => {
+                    soundEngine.unlock();
+                    adapterRef.current?.triggerRefAction('whistle');
+                  }}
+                  className={`relative bg-[#1a202c] border border-slate-400/75 hover:border-white flex items-center justify-center gap-1 cursor-pointer active:scale-95 ${
+                    showTouch ? 'w-8 h-8' : 'h-9 px-2.5'
+                  }`}
+                >
+                  {!showTouch && (
+                    <span className="font-mono-num text-[9px] text-slate-400 leading-none">3</span>
+                  )}
+                  <svg width="16" height="11" viewBox="0 0 12 8" shapeRendering="crispEdges" aria-hidden="true">
+                    <rect x="1" y="2" width="4" height="2" fill="#cbd5e1" />
+                    <rect x="4" y="1" width="6" height="6" fill="#e2e8f0" />
+                    <rect x="5" y="2" width="4" height="4" fill="#94a3b8" />
+                    <rect x="7" y="3" width="2" height="2" fill="#0f172a" />
+                  </svg>
+                  {!showTouch && (
+                    <span className="text-[10px] font-bold text-slate-100 leading-none whitespace-nowrap">
+                      {t.refWhistle}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  title={t.refKitRemove}
+                  aria-label={t.refKitRemove}
+                  onClick={() => {
+                    soundEngine.click();
+                    adapterRef.current?.equipPyArenaRefKit(null);
+                  }}
+                  className={`bg-red-800/95 hover:bg-red-700 border border-red-400 text-white font-bold flex items-center justify-center cursor-pointer active:scale-95 whitespace-nowrap ${
+                    showTouch ? 'w-8 h-8 text-[11px]' : 'h-9 px-2.5 text-[10px]'
+                  }`}
+                >
+                  {showTouch ? <X className="w-3.5 h-3.5" /> : t.refKitRemove}
+                </button>
+
+                <button
+                  type="button"
+                  title={lang === 'ar' ? 'إخفاء أدوات الحكم' : 'Hide Ref Tools'}
+                  aria-label={lang === 'ar' ? 'إخفاء أدوات الحكم' : 'Hide Ref Tools'}
+                  onClick={() => {
+                    soundEngine.click();
+                    setRefBarOpen(false);
+                  }}
+                  className="w-6 h-8 flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <EyeOff className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
+                title={lang === 'ar' ? 'إظهار أدوات الحكم' : 'Show Ref Tools'}
+                aria-label={lang === 'ar' ? 'إظهار أدوات الحكم' : 'Show Ref Tools'}
                 onClick={() => {
-                  soundEngine.unlock();
-                  adapterRef.current?.triggerRefAction('whistle');
+                  soundEngine.click();
+                  setRefBarOpen(true);
                 }}
-                className="relative w-[68px] h-[54px] bg-[#1a202c] border-2 border-slate-400/70 hover:border-white flex flex-col items-center justify-center gap-1 cursor-pointer"
+                className="h-9 px-2.5 bg-[#0b0e14]/92 border-2 border-amber-400/90 flex items-center gap-1.5 text-[10px] font-bold text-amber-200 shadow-xl cursor-pointer hover:brightness-110"
               >
-                <span className="absolute top-0.5 start-1 font-mono-num text-[9px] text-slate-400 leading-none">
-                  3
-                </span>
-                <svg width="20" height="14" viewBox="0 0 12 8" shapeRendering="crispEdges" aria-hidden="true">
+                <svg width="14" height="10" viewBox="0 0 12 8" shapeRendering="crispEdges" aria-hidden="true">
                   <rect x="1" y="2" width="4" height="2" fill="#cbd5e1" />
-                  <rect x="4" y="1" width="6" height="6" fill="#e2e8f0" />
-                  <rect x="5" y="2" width="4" height="4" fill="#94a3b8" />
+                  <rect x="4" y="1" width="6" height="6" fill="#facc15" />
                   <rect x="7" y="3" width="2" height="2" fill="#0f172a" />
                 </svg>
-                <span className="text-[9px] font-bold text-slate-100 leading-none truncate max-w-[60px]">
-                  {t.refWhistle}
-                </span>
+                <span>{lang === 'ar' ? 'الحكم' : 'REF'}</span>
               </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.click();
-                adapterRef.current?.equipPyArenaRefKit(null);
-              }}
-              className="h-[58px] px-3 bg-red-800/95 hover:bg-red-700 border-2 border-red-400 text-[11px] font-bold text-white shadow-xl cursor-pointer whitespace-nowrap"
-            >
-              {t.refKitRemove}
-            </button>
+            )}
           </div>
         )}
 
@@ -2193,6 +2284,16 @@ export default function App() {
           localPlayerId={profile.id}
           onAnswer={(choiceIndex) => adapterRef.current?.submitQuizAnswer(choiceIndex)}
         />
+      )}
+
+      {/* «روكت ليج الغلابه» (ROCKET_GHALABA) Scoreboard + Boost Gauge */}
+      {hud?.mode === 'ROCKET_GHALABA' && !activeReplayClip && (
+        <RocketGhalabaHud hud={hud} lang={lang} />
+      )}
+
+      {/* «احلام العصر» (AHLAM_ALASR) FFA Leaderboard + Killfeed + Weird Weapon Card */}
+      {hud?.mode === 'AHLAM_ALASR' && !activeReplayClip && (
+        <AhlamAlAsrHud hud={hud} lang={lang} />
       )}
 
       {hud && !hud.humanAlive && hud.phase === 'PLAYING' && !activeReplayClip && (

@@ -215,13 +215,53 @@ class SoundEngine {
     this.playTone(392, 392, 0.12, 'square', 0.12, 0);
     this.playTone(523.25, 523.25, 0.12, 'square', 0.12, 0.12);
     this.playTone(659.25, 659.25, 0.14, 'square', 0.13, 0.24);
-    this.playTone(783.99, 783.99, 0.32, 'square', 0.14, 0.38);
-    // Staggered stadium fireworks pops synced to aerial shell bursts
-    this.fireworkBurst(0.28, 1.05);
-    this.fireworkBurst(0.62, 0.92);
-    this.fireworkBurst(1.04, 1.15);
-    this.fireworkBurst(1.48, 0.88);
-    this.fireworkBurst(1.98, 1.08);
+    this.playTone(783.99, 783.99, 0.34, 'square', 0.14, 0.38);
+  }
+
+  public goalHorn(): void {
+    // Deep punchy Rocket League-style stadium foghorn + sub explosion rumble
+    this.playTone(110, 108, 0.95, 'sawtooth', 0.18, 0);
+    this.playTone(164.81, 162, 0.95, 'sawtooth', 0.14, 0);
+    this.playTone(220, 216, 0.9, 'square', 0.1, 0.02);
+    this.playTone(110, 106, 0.85, 'sawtooth', 0.16, 0.52);
+    this.playTone(164.81, 160, 0.85, 'sawtooth', 0.12, 0.52);
+    this.fireworkBurst(0.0, 0.65);
+    this.fireworkBurst(0.16, 0.85);
+  }
+
+  public gunShot(): void {
+    this.playTone(260, 68, 0.09, 'sawtooth', 0.13, 0);
+    this.playTone(120, 48, 0.08, 'square', 0.08, 0);
+  }
+
+  public slap(): void {
+    this.playTone(900, 180, 0.08, 'sawtooth', 0.15, 0);
+    this.playTone(320, 120, 0.06, 'triangle', 0.14, 0.02);
+  }
+
+  public bonk(): void {
+    this.playTone(540, 210, 0.16, 'triangle', 0.19, 0);
+    this.playTone(1080, 480, 0.1, 'sine', 0.1, 0);
+  }
+
+  public splat(): void {
+    this.playTone(290, 95, 0.14, 'sawtooth', 0.14, 0);
+    this.playTone(180, 65, 0.16, 'triangle', 0.12, 0.03);
+  }
+
+  public squeak(): void {
+    this.playTone(620, 1180, 0.09, 'sine', 0.13, 0);
+    this.playTone(1140, 560, 0.11, 'sine', 0.12, 0.07);
+  }
+
+  public frost(): void {
+    this.playTone(880, 1320, 0.09, 'sine', 0.09, 0);
+    this.playTone(1180, 640, 0.12, 'triangle', 0.08, 0.04);
+  }
+
+  public boostPad(): void {
+    this.playTone(330, 880, 0.16, 'triangle', 0.11, 0);
+    this.playTone(440, 1100, 0.18, 'sine', 0.08, 0.04);
   }
 
   public footstep(surface: 'grass' | 'wood' | 'stone' = 'grass'): void {

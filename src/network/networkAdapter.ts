@@ -364,6 +364,14 @@ export class WebSocketNetworkAdapter implements NetworkAdapter {
       else if (ev === 'tagOut') soundEngine.tagOut();
       else if (ev === 'quizCorrect') soundEngine.quizCorrect();
       else if (ev === 'quizWrong') soundEngine.quizWrong();
+      else if (ev === 'goalHorn') soundEngine.goalHorn();
+      else if (ev === 'gunShot') soundEngine.gunShot();
+      else if (ev === 'slap') soundEngine.slap();
+      else if (ev === 'bonk') soundEngine.bonk();
+      else if (ev === 'splat') soundEngine.splat();
+      else if (ev === 'squeak') soundEngine.squeak();
+      else if (ev === 'frost') soundEngine.frost();
+      else if (ev === 'boostPad') soundEngine.boostPad();
     }
   }
 

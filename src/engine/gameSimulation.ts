@@ -1,4 +1,7 @@
 import type {
+  AhlamAlAsrState,
+  AhlamProjectile,
+  AhlamWeaponId,
   BallEntity,
   BallTagState,
   BedObject,
@@ -23,6 +26,7 @@ import type {
   PyArenaGateId,
   PyArenaState,
   PyRefKitColorId,
+  RocketGhalabaState,
   ScoreboardRow,
   ServerPopulationInfo,
   ServerSnapshotPayload,
@@ -31,6 +35,7 @@ import type {
   TeamId,
   WorldBlock,
 } from '../types/game.ts';
+import { AHLAM_WEAPON_BY_ID, pickRandomAhlamWeapon } from './ahlamWeapons.ts';
 import { EMOTE_BY_ID } from './emotes.ts';
 import { DEFAULT_CHEER_FLAG_ID, VALID_CHEER_FLAG_IDS } from './cheerFlags.ts';
 import { buildBrainQuizDeck } from './brainQuizBank.ts';
@@ -47,7 +52,9 @@ import {
 } from './pyArenaUtils.ts';
 import type { WorldConfig } from './worldBuilders.ts';
 import {
+  AHLAM_SPAWN_POINTS,
   LOBBY_NPCS,
+  ROCKET_BOOST_PADS,
   TEAM_COLORS,
   TILE_SIZE,
   blockKey,
@@ -88,6 +95,8 @@ export const MODE_META: Record<GameModeId, ModeMeta> = {
   BALL_TAG: { minPlayers: 3, maxPlayers: 12, matchDuration: 0, hasWaitingLobby: true, isDuelQueue: false },
   BRAIN_QUIZ: { minPlayers: 2, maxPlayers: 16, matchDuration: 0, hasWaitingLobby: true, isDuelQueue: false },
   PY_BASKET: { minPlayers: 2, maxPlayers: 10, matchDuration: 150, hasWaitingLobby: true, isDuelQueue: false },
+  ROCKET_GHALABA: { minPlayers: 2, maxPlayers: 6, matchDuration: 300, hasWaitingLobby: true, isDuelQueue: false },
+  AHLAM_ALASR: { minPlayers: 2, maxPlayers: 10, matchDuration: 180, hasWaitingLobby: true, isDuelQueue: false },
 };
 
 const EMPTY_INPUT: InputState = {
@@ -134,6 +143,9 @@ export class GameSimulation {
   public pyArena: PyArenaState | null = null;
   public ballTag: BallTagState | null = null;
   public brainQuiz: BrainQuizState | null = null;
+  public rocketState: RocketGhalabaState | null = null;
+  public ahlamState: AhlamAlAsrState | null = null;
+  private projCounter = 0;
   private quizDeck: BrainQuizQuestion[] = [];
   private ballTagGraceTimer = 0;
   private ballTagIdleTimer = 0;
@@ -249,6 +261,8 @@ export class GameSimulation {
     if (npcId === 'BALL_TAG') return sumMode('BALL_TAG');
     if (npcId === 'BRAIN_QUIZ') return sumMode('BRAIN_QUIZ');
     if (npcId === 'PY_BASKET') return sumMode('PY_BASKET');
+    if (npcId === 'ROCKET_GHALABA') return sumMode('ROCKET_GHALABA');
+    if (npcId === 'AHLAM_ALASR') return sumMode('AHLAM_ALASR');
     return (
       sumMode('SKYWARS_SOLO') +
       sumMode('SKYWARS_DUO') +
@@ -300,6 +314,8 @@ export class GameSimulation {
     this.pyArena = mode === 'POTATOLIGA_PYARENA' ? createDefaultPyArenaState() : null;
     this.ballTag = null;
     this.brainQuiz = null;
+    this.rocketState = mode === 'ROCKET_GHALABA' ? this.createInitialRocketState() : null;
+    this.ahlamState = mode === 'AHLAM_ALASR' ? { targetKills: 15, projectiles: [], killFeed: [] } : null;
     this.quizDeck = [];
     this.ballTagGraceTimer = 0;
     this.ballTagIdleTimer = 0;
@@ -446,6 +462,11 @@ export class GameSimulation {
       diamond: 0,
       kills: 0,
       goals: 0,
+      boost: 100,
+      flipTimer: 0,
+      ahlamWeapon: this.mode === 'AHLAM_ALASR' ? pickRandomAhlamWeapon().id : undefined,
+      slowTimer: 0,
+      slipTimer: 0,
       pv: 1,
     };
     this.players.push(player);
@@ -687,6 +708,11 @@ export class GameSimulation {
       placeJustPressed: Boolean(input.placeJustPressed) || Boolean(existing?.placeJustPressed),
       interactJustPressed: Boolean(input.interactJustPressed) || Boolean(existing?.interactJustPressed),
       hotbarSlot: Math.max(0, Math.min(3, Math.round(input.hotbarSlot ?? 1))),
+      ...(typeof input.aimAngle === 'number' && Number.isFinite(input.aimAngle)
+        ? { aimAngle: input.aimAngle }
+        : existing?.aimAngle !== undefined
+        ? { aimAngle: existing.aimAngle }
+        : {}),
     });
     if (input.seq !== undefined) {
       this.ackSeqByPlayer[playerId] = input.seq;
@@ -764,6 +790,12 @@ export class GameSimulation {
       this.pendingSounds.push('whistle');
       return;
     }
+    if (this.mode === 'ROCKET_GHALABA') {
+      this.rocketState = this.createInitialRocketState();
+    }
+    if (this.mode === 'AHLAM_ALASR') {
+      this.ahlamState = { targetKills: 15, projectiles: [], killFeed: [] };
+    }
 
     if (this.mode.startsWith('ONE_NET')) {
       this.assignRandomKeeper();
@@ -801,6 +833,21 @@ export class GameSimulation {
       p.diamond = 0;
       p.goals = 0;
       p.kills = 0;
+      p.boost = 100;
+      p.flipTimer = 0;
+      p.slowTimer = 0;
+      p.slipTimer = 0;
+      p.maxHp = this.mode === 'AHLAM_ALASR' ? 100 : 20;
+      p.hp = p.maxHp;
+      if (this.mode === 'AHLAM_ALASR') {
+        p.team = 'ffa';
+        p.ahlamWeapon = pickRandomAhlamWeapon().id;
+        p.radius = 15;
+      } else if (this.mode === 'ROCKET_GHALABA') {
+        p.radius = 20;
+      } else {
+        p.radius = 15;
+      }
       p.lastHitById = undefined;
     }
 
@@ -877,11 +924,17 @@ export class GameSimulation {
     this.winnerTeam = null;
     this.ballTag = null;
     this.brainQuiz = null;
+    this.rocketState = this.mode === 'ROCKET_GHALABA' ? this.createInitialRocketState() : null;
+    this.ahlamState = this.mode === 'AHLAM_ALASR' ? { targetKills: 15, projectiles: [], killFeed: [] } : null;
     for (const p of this.players) {
       p.isKeeper = false;
       p.alive = true;
       p.goals = 0;
       p.kills = 0;
+      p.boost = 100;
+      p.flipTimer = 0;
+      p.slowTimer = 0;
+      p.slipTimer = 0;
     }
     if (this.mode === 'BALL_TAG' || this.mode === 'BRAIN_QUIZ') {
       if (this.players.length < MODE_META[this.mode].minPlayers) {
@@ -911,7 +964,8 @@ export class GameSimulation {
       mode === 'LOBBY' ||
       mode === 'ONE_NET_SOLO' ||
       mode === 'BALL_TAG' ||
-      mode === 'BRAIN_QUIZ'
+      mode === 'BRAIN_QUIZ' ||
+      mode === 'AHLAM_ALASR'
     ) {
       return ['ffa'];
     }
@@ -1047,6 +1101,24 @@ export class GameSimulation {
     }
 
     if (this.phase === 'GOAL_FREEZE') {
+      if (this.mode === 'ROCKET_GHALABA' && this.rocketState?.explosion) {
+        this.rocketState.explosion.timer = Math.max(0, this.rocketState.explosion.timer - dt);
+        if (this.rocketState.explosion.timer <= 0) {
+          this.rocketState.explosion = null;
+        }
+        // Keep knocked-back cars drifting smoothly during goal explosion
+        for (const p of this.players) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= Math.pow(0.92, dt * 60);
+          p.vy *= Math.pow(0.92, dt * 60);
+          if (this.world.pitchBounds) {
+            const pb = this.world.pitchBounds;
+            p.x = Math.max(pb.x + 20, Math.min(pb.x + pb.w - 20, p.x));
+            p.y = Math.max(pb.y + 20, Math.min(pb.y + pb.h - 20, p.y));
+          }
+        }
+      }
       this.goalFreezeTimer -= dt;
       if (this.goalFreezeTimer <= 0) {
         this.phase = 'PLAYING';
@@ -1057,11 +1129,28 @@ export class GameSimulation {
     }
 
     if (this.phase === 'PLAYING' && MODE_META[this.mode].matchDuration > 0) {
-      this.timeRemaining -= dt;
-      if (this.timeRemaining <= 0) {
-        this.timeRemaining = 0;
-        this.finishTimedMatch();
-        return;
+      if (this.mode === 'ROCKET_GHALABA' && this.rocketState?.isOvertime) {
+        this.rocketState.overtimeElapsed += dt;
+      } else {
+        this.timeRemaining -= dt;
+        if (this.timeRemaining <= 0) {
+          this.timeRemaining = 0;
+          if (
+            this.mode === 'ROCKET_GHALABA' &&
+            (this.scores.red || 0) === (this.scores.blue || 0)
+          ) {
+            if (!this.rocketState) this.rocketState = this.createInitialRocketState();
+            this.rocketState.isOvertime = true;
+            this.rocketState.overtimeElapsed = 0;
+            this.bannerText = 'OVERTIME! · وقت إضافي — هدف ذهبي!';
+            this.bannerColor = '#facc15';
+            this.bannerTimer = 3.2;
+            this.pendingSounds.push('horn');
+          } else {
+            this.finishTimedMatch();
+            return;
+          }
+        }
       }
     }
 
@@ -1098,6 +1187,10 @@ export class GameSimulation {
       this.stepBallTagLogic(dt);
     } else if (this.mode === 'BRAIN_QUIZ') {
       this.stepBrainQuizLogic(dt);
+    } else if (this.mode === 'ROCKET_GHALABA') {
+      this.stepRocketGhalabaLogic(dt);
+    } else if (this.mode === 'AHLAM_ALASR') {
+      this.stepAhlamAlAsrLogic(dt);
     }
 
     for (const p of this.players) {
@@ -1109,6 +1202,9 @@ export class GameSimulation {
       if (p.kickCooldown > 0) p.kickCooldown -= dt;
       if (p.speedBoostTimer > 0) p.speedBoostTimer -= dt;
       if (p.hitFlashTimer > 0) p.hitFlashTimer -= dt;
+      if (p.flipTimer && p.flipTimer > 0) p.flipTimer = Math.max(0, p.flipTimer - dt);
+      if (p.slowTimer && p.slowTimer > 0) p.slowTimer = Math.max(0, p.slowTimer - dt);
+      if (p.slipTimer && p.slipTimer > 0) p.slipTimer = Math.max(0, p.slipTimer - dt);
       if (p.emoteTimer && p.emoteTimer > 0) {
         p.emoteTimer = Math.max(0, p.emoteTimer - dt);
         if (p.emoteTimer <= 0) {
@@ -1166,8 +1262,60 @@ export class GameSimulation {
     }
 
     const isMoving = len > 0.08;
-    if (isMoving) {
+    if (this.mode === 'AHLAM_ALASR' && typeof input.aimAngle === 'number' && Number.isFinite(input.aimAngle)) {
+      p.facing = input.aimAngle;
+    } else if (isMoving) {
       p.facing = Math.atan2(my, mx);
+    }
+
+    if (this.mode === 'ROCKET_GHALABA' && this.phase === 'PLAYING') {
+      const curBoost = p.boost ?? 100;
+      const isBoosting = input.sprint && curBoost > 1 && isMoving;
+      if (isBoosting) {
+        p.boost = Math.max(0, curBoost - dt * 36);
+      } else {
+        p.boost = Math.min(100, curBoost + dt * 11);
+      }
+      if (input.actionJustPressed && p.kickCooldown <= 0) {
+        p.flipTimer = 0.24;
+        p.kickCooldown = 0.72;
+        const dashAng = isMoving ? Math.atan2(my, mx) : p.facing;
+        p.facing = dashAng;
+        p.vx += Math.cos(dashAng) * 340;
+        p.vy += Math.sin(dashAng) * 340;
+        this.spawnParticles(p.x, p.y, '#38bdf8', 7, 110);
+      }
+      const flipBonus = p.flipTimer && p.flipTimer > 0 ? 1.45 : 1;
+      const maxSpd = (isBoosting ? 430 : 285) * flipBonus;
+      const accel = isBoosting ? 9.5 : 5.8;
+      const targetVx = mx * maxSpd;
+      const targetVy = my * maxSpd;
+      const blend = Math.min(1, dt * accel);
+      p.vx += (targetVx - p.vx) * blend;
+      p.vy += (targetVy - p.vy) * blend;
+      if (isBoosting && Math.random() < 0.6) {
+        const bx = p.x - Math.cos(p.facing) * 20;
+        const by = p.y - Math.sin(p.facing) * 20;
+        this.particles.push({
+          x: bx + (Math.random() - 0.5) * 6,
+          y: by + (Math.random() - 0.5) * 6,
+          vx: -Math.cos(p.facing) * (90 + Math.random() * 60),
+          vy: -Math.sin(p.facing) * (90 + Math.random() * 60),
+          life: 0.2,
+          maxLife: 0.24,
+          size: 5,
+          color: Math.random() < 0.5 ? '#f97316' : '#facc15',
+        });
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (this.world.pitchBounds) {
+        const pb = this.world.pitchBounds;
+        const m = p.radius + 2;
+        p.x = Math.max(pb.x + m, Math.min(pb.x + pb.w - m, p.x));
+        p.y = Math.max(pb.y + m, Math.min(pb.y + pb.h - m, p.y));
+      }
+      return;
     }
 
     const canSprint = input.sprint && p.sprintStamina > 5 && isMoving;
@@ -1177,14 +1325,15 @@ export class GameSimulation {
       p.sprintStamina = Math.min(100, p.sprintStamina + dt * 20);
     }
 
-    let speed = this.mode === 'POTATOLIGA_PYARENA' ? 265 : 215;
+    let speed = this.mode === 'POTATOLIGA_PYARENA' ? 265 : this.mode === 'AHLAM_ALASR' ? 238 : 215;
     if (canSprint) speed *= 1.38;
     if (p.speedBoostTimer > 0) speed *= 1.35;
+    if (p.slowTimer && p.slowTimer > 0) speed *= 0.56;
     if (p.isKeeper) speed *= 1.12;
 
     const targetVx = mx * speed;
     const targetVy = my * speed;
-    const blend = Math.min(1, dt * 14);
+    const blend = p.slipTimer && p.slipTimer > 0 ? Math.min(1, dt * 3.2) : Math.min(1, dt * 14);
     p.vx += (targetVx - p.vx) * blend;
     p.vy += (targetVy - p.vy) * blend;
 
@@ -1331,6 +1480,15 @@ export class GameSimulation {
   }
 
   private handlePlayerActions(p: EntityPlayer, input: InputState): void {
+    if (this.mode === 'AHLAM_ALASR' && this.phase === 'PLAYING') {
+      if (input.actionJustPressed && p.attackCooldown <= 0) {
+        this.fireAhlamWeapon(p, input.aimAngle);
+      }
+      return;
+    }
+    if (this.mode === 'ROCKET_GHALABA') {
+      return;
+    }
     if (this.mode.startsWith('SKYWARS') || this.mode === 'DUEL_SKYWARS_1V1') {
       for (const chest of this.chests) {
         if (chest.opened) continue;
@@ -1602,7 +1760,10 @@ export class GameSimulation {
   }
 
   private respawnPlayer(p: EntityPlayer): void {
-    const sp = getTeamSpawn(this.mode, p.team, this.world);
+    const sp =
+      this.mode === 'AHLAM_ALASR'
+        ? AHLAM_SPAWN_POINTS[Math.floor(Math.random() * AHLAM_SPAWN_POINTS.length)]
+        : getTeamSpawn(this.mode, p.team, this.world);
     p.x = sp.x;
     p.y = sp.y;
     p.vx = 0;
@@ -1610,6 +1771,11 @@ export class GameSimulation {
     p.hp = p.maxHp;
     p.alive = true;
     p.invulnTimer = 1.5;
+    p.slowTimer = 0;
+    p.slipTimer = 0;
+    if (this.mode === 'AHLAM_ALASR' && !p.ahlamWeapon) {
+      p.ahlamWeapon = pickRandomAhlamWeapon().id;
+    }
   }
 
   private checkEliminationVictory(): void {
@@ -1840,11 +2006,22 @@ export class GameSimulation {
             ball.x += nx * overlap;
             ball.y += ny * overlap;
             const speed = Math.hypot(p.vx, p.vy);
-            ball.vx = p.vx * 1.15 + nx * Math.max(95, speed * 0.55);
-            ball.vy = p.vy * 1.15 + ny * Math.max(95, speed * 0.55);
+            if (this.mode === 'ROCKET_GHALABA') {
+              const flipMul = p.flipTimer && p.flipTimer > 0 ? 1.55 : 1.0;
+              ball.vx = p.vx * 1.48 * flipMul + nx * Math.max(185, speed * 0.92 * flipMul);
+              ball.vy = p.vy * 1.48 * flipMul + ny * Math.max(185, speed * 0.92 * flipMul);
+              ball.squash = 0.34;
+              if (speed > 260) {
+                this.spawnParticles(ball.x, ball.y, '#facc15', 6, 150);
+                this.pendingSounds.push('hit');
+              }
+            } else {
+              ball.vx = p.vx * 1.15 + nx * Math.max(95, speed * 0.55);
+              ball.vy = p.vy * 1.15 + ny * Math.max(95, speed * 0.55);
+              ball.squash = 0.18;
+            }
             ball.lastTouchId = p.id;
             ball.lastTouchTeam = p.team;
-            ball.squash = 0.18;
           }
         }
       }
@@ -2195,6 +2372,34 @@ export class GameSimulation {
       const goalBot = p.y + p.h / 2 + p.goalH / 2;
       const inGoalY = ball.y > goalTop && ball.y < goalBot;
 
+      // Rocket Ghalaba chamfered corner bumpers so the giant ball never gets trapped in corners
+      if (this.mode === 'ROCKET_GHALABA') {
+        const ch = 68;
+        const corners: [number, number, number, number][] = [
+          [p.x, p.y, 1, 1],
+          [p.x + p.w, p.y, -1, 1],
+          [p.x, p.y + p.h, 1, -1],
+          [p.x + p.w, p.y + p.h, -1, -1],
+        ];
+        for (const [cx, cy, sx, sy] of corners) {
+          const lx = (ball.x - cx) * sx;
+          const ly = (ball.y - cy) * sy;
+          if (lx + ly < ch + ball.radius * 1.4) {
+            const nx = sx * Math.SQRT1_2;
+            const ny = sy * Math.SQRT1_2;
+            const push = ch + ball.radius * 1.4 - (lx + ly);
+            ball.x += nx * push * 0.72;
+            ball.y += ny * push * 0.72;
+            const dot = ball.vx * nx + ball.vy * ny;
+            if (dot < 0) {
+              ball.vx -= 1.88 * dot * nx;
+              ball.vy -= 1.88 * dot * ny;
+            }
+          }
+        }
+      }
+
+      const bounce = this.mode === 'ROCKET_GHALABA' ? 0.9 : 0.84;
       if (ball.x - ball.radius < p.x) {
         if (inGoalY) {
           this.creditScorer('blue', ball);
@@ -2202,7 +2407,7 @@ export class GameSimulation {
           return;
         }
         ball.x = p.x + ball.radius;
-        ball.vx = Math.abs(ball.vx) * 0.84;
+        ball.vx = Math.abs(ball.vx) * bounce;
       } else if (ball.x + ball.radius > p.x + p.w) {
         if (inGoalY) {
           this.creditScorer('red', ball);
@@ -2210,15 +2415,15 @@ export class GameSimulation {
           return;
         }
         ball.x = p.x + p.w - ball.radius;
-        ball.vx = -Math.abs(ball.vx) * 0.84;
+        ball.vx = -Math.abs(ball.vx) * bounce;
       }
 
       if (ball.y - ball.radius < p.y) {
         ball.y = p.y + ball.radius;
-        ball.vy = Math.abs(ball.vy) * 0.84;
+        ball.vy = Math.abs(ball.vy) * bounce;
       } else if (ball.y + ball.radius > p.y + p.h) {
         ball.y = p.y + p.h - ball.radius;
-        ball.vy = -Math.abs(ball.vy) * 0.84;
+        ball.vy = -Math.abs(ball.vy) * bounce;
       }
     }
   }
@@ -2330,6 +2535,40 @@ export class GameSimulation {
       return;
     }
 
+    if (this.mode === 'ROCKET_GHALABA') {
+      // Exclusive Rocket Ghalaba goal explosion + deep stadium horn + radial car blast!
+      this.pendingSounds.push('goalHorn');
+      this.shakeIntensity = 18;
+      if (!this.rocketState) this.rocketState = this.createInitialRocketState();
+      this.rocketState.explosion = {
+        x: goalX,
+        y: goalY,
+        color: pyColor,
+        timer: 1.75,
+        maxTimer: 1.75,
+      };
+      this.spawnParticles(goalX, goalY, pyColor, 34, 420);
+      this.spawnParticles(goalX, goalY, '#facc15', 22, 340);
+      for (const pl of this.players) {
+        const dx = pl.x - goalX;
+        const dy = pl.y - goalY;
+        const dist = Math.max(40, Math.hypot(dx, dy));
+        const power = Math.max(260, 780 - dist * 0.45);
+        pl.vx = (dx / dist) * power;
+        pl.vy = (dy / dist) * power;
+      }
+      if (this.rocketState.isOvertime) {
+        this.bannerText = scorerName ? `GOLDEN GOAL! ${scorerName}` : 'GOLDEN GOAL!';
+        this.bannerColor = '#facc15';
+        this.bannerTimer = 3.6;
+        this.finishMatchWithWinner(scoringTeam);
+        return;
+      }
+      this.phase = 'GOAL_FREEZE';
+      this.goalFreezeTimer = 2.3;
+      return;
+    }
+
     const goalCap = this.mode.startsWith('DUEL_') ? 5 : 99;
     if ((this.scores[scoringTeam] || 0) >= goalCap) {
       this.finishMatchWithWinner(scoringTeam);
@@ -2408,6 +2647,28 @@ export class GameSimulation {
   }
 
   private finishTimedMatch(): void {
+    if (this.mode === 'AHLAM_ALASR') {
+      const champ = [...this.players].sort((a, b) => b.kills - a.kills)[0];
+      this.phase = 'ENDED';
+      this.winnerId = champ?.id ?? null;
+      this.winnerName = champ?.name ?? null;
+      this.winnerTeam = 'ffa';
+      this.pendingSounds.push('whistle');
+      if (!this.rewardsGranted) {
+        this.rewardsGranted = true;
+        for (const p of this.players) {
+          const won = p.id === this.winnerId;
+          this.pendingRewards.push({
+            playerId: p.id,
+            coins: won ? 75 : 25,
+            win: won,
+            goals: 0,
+            kills: p.kills,
+          });
+        }
+      }
+      return;
+    }
     const red = this.scores.red || 0;
     const blue = this.scores.blue || 0;
     if (red > blue) this.finishMatchWithWinner('red');
@@ -3174,6 +3435,8 @@ export class GameSimulation {
       ...(this.pyArena ? { pyArena: this.pyArena } : {}),
       ...(this.ballTag ? { ballTag: this.ballTag } : {}),
       ...(this.brainQuiz ? { brainQuiz: this.brainQuiz } : {}),
+      ...(this.rocketState ? { rocketState: this.rocketState } : {}),
+      ...(this.ahlamState ? { ahlamState: this.ahlamState } : {}),
       soundEvents: this.pendingSounds.splice(0),
       rewards: this.pendingRewards.splice(0),
       population,
@@ -3229,6 +3492,12 @@ export class GameSimulation {
     }
     if (snap.brainQuiz !== undefined) {
       this.brainQuiz = snap.brainQuiz;
+    }
+    if (snap.rocketState !== undefined) {
+      this.rocketState = snap.rocketState;
+    }
+    if (snap.ahlamState !== undefined) {
+      this.ahlamState = snap.ahlamState;
     }
     if (snap.shakeIntensity > this.shakeIntensity) {
       this.shakeIntensity = snap.shakeIntensity;
@@ -3611,6 +3880,12 @@ export class GameSimulation {
     if (this.goalCelebrationTimer > 0) {
       this.goalCelebrationTimer = Math.max(0, this.goalCelebrationTimer - dt);
     }
+    if (this.mode === 'ROCKET_GHALABA' && this.rocketState?.explosion) {
+      this.rocketState.explosion.timer = Math.max(0, this.rocketState.explosion.timer - dt);
+      if (this.rocketState.explosion.timer <= 0) {
+        this.rocketState.explosion = null;
+      }
+    }
     this.updateParticles(dt);
 
     for (const p of this.players) {
@@ -3809,6 +4084,15 @@ export class GameSimulation {
           color: pl.color,
         });
       }
+    } else if (this.mode === 'AHLAM_ALASR') {
+      const ranked = [...this.players].sort((a, b) => b.kills - a.kills).slice(0, 4);
+      for (const pl of ranked) {
+        scoreboardRows.push({
+          label: pl.name.slice(0, 10),
+          value: `${pl.kills}/${this.ahlamState?.targetKills ?? 15}`,
+          color: pl.color,
+        });
+      }
     } else {
       scoreboardRows.push({ label: 'Red', value: String(this.scores.red || 0), color: '#ef4444' });
       scoreboardRows.push({ label: 'Blue', value: String(this.scores.blue || 0), color: '#3b82f6' });
@@ -3819,7 +4103,8 @@ export class GameSimulation {
       human &&
         (this.mode === 'ONE_NET_SOLO' ||
         this.mode === 'BRAIN_QUIZ' ||
-        this.mode === 'BALL_TAG'
+        this.mode === 'BALL_TAG' ||
+        this.mode === 'AHLAM_ALASR'
           ? human.id === this.winnerId || human.name === this.winnerName
           : this.winnerTeam && human.team === this.winnerTeam)
     );
@@ -3882,6 +4167,12 @@ export class GameSimulation {
       ...(this.pyArena ? { pyArena: this.pyArena } : {}),
       ...(this.ballTag ? { ballTag: this.ballTag } : {}),
       ...(this.brainQuiz ? { brainQuiz: this.brainQuiz } : {}),
+      ...(this.rocketState ? { rocketState: this.rocketState } : {}),
+      ...(this.ahlamState ? { ahlamState: this.ahlamState } : {}),
+      ...(this.mode === 'ROCKET_GHALABA' ? { humanBoost: Math.round(human?.boost ?? 100) } : {}),
+      ...(this.mode === 'AHLAM_ALASR'
+        ? { humanWeapon: human?.ahlamWeapon ?? 'pistol', humanKills: human?.kills ?? 0 }
+        : {}),
       scoreboardRows,
       onlineCount: this.lastPopulation.totalOnline,
       population: this.lastPopulation,
@@ -3947,6 +4238,12 @@ export class GameSimulation {
     const bqSig = this.brainQuiz
       ? `${this.brainQuiz.roundIndex}:${this.brainQuiz.status}:${Math.ceil(this.brainQuiz.timeLeft)}:${Object.keys(this.brainQuiz.submittedAnswers).length}:${Object.values(this.brainQuiz.playerScores).join(',')}`
       : '';
+    const rkSig = this.rocketState
+      ? `${this.rocketState.isOvertime ? 1 : 0}:${Math.floor(this.rocketState.overtimeElapsed)}:${Math.round((human?.boost ?? 100) / 4)}:${this.rocketState.explosion ? 1 : 0}`
+      : '';
+    const ahSig = this.ahlamState
+      ? `${human?.ahlamWeapon ?? ''}:${human?.kills ?? 0}:${this.ahlamState.killFeed.map((k) => k.id).join(',')}`
+      : '';
     return [
       this.mode,
       this.phase,
@@ -3999,6 +4296,8 @@ export class GameSimulation {
       pySig,
       btSig,
       bqSig,
+      rkSig,
+      ahSig,
     ].join('|');
   }
 
@@ -4365,6 +4664,290 @@ export class GameSimulation {
         } else {
           this.loadBrainQuizRound(bq.roundIndex + 1, bq.playerScores, bq.playerStreaks);
         }
+      }
+    }
+  }
+
+  // ---------- 4. ROCKET GHALABA (روكت ليج الغلابه) ----------
+  private createInitialRocketState(): RocketGhalabaState {
+    return {
+      isOvertime: false,
+      overtimeElapsed: 0,
+      boostPads: ROCKET_BOOST_PADS.map((bp) => ({
+        id: bp.id,
+        x: bp.x,
+        y: bp.y,
+        active: true,
+        respawnTimer: 0,
+      })),
+      explosion: null,
+    };
+  }
+
+  private stepRocketGhalabaLogic(dt: number): void {
+    if (!this.rocketState) {
+      this.rocketState = this.createInitialRocketState();
+    }
+    const rs = this.rocketState;
+    if (rs.explosion) {
+      rs.explosion.timer = Math.max(0, rs.explosion.timer - dt);
+      if (rs.explosion.timer <= 0) rs.explosion = null;
+    }
+    for (const pad of rs.boostPads) {
+      if (!pad.active) {
+        pad.respawnTimer -= dt;
+        if (pad.respawnTimer <= 0) {
+          pad.active = true;
+          pad.respawnTimer = 0;
+        }
+        continue;
+      }
+      for (const p of this.players) {
+        if (!p.alive) continue;
+        if ((p.boost ?? 100) < 98 && Math.hypot(p.x - pad.x, p.y - pad.y) < 34) {
+          p.boost = Math.min(100, (p.boost ?? 0) + 65);
+          pad.active = false;
+          pad.respawnTimer = 8.0;
+          this.spawnParticles(pad.x, pad.y, '#facc15', 10, 130);
+          this.pendingSounds.push('boostPad');
+          break;
+        }
+      }
+    }
+  }
+
+  // ---------- 5. AHLAM AL-ASR (احلام العصر) ----------
+  private fireAhlamWeapon(p: EntityPlayer, aimAngle?: number): void {
+    if (!this.ahlamState) {
+      this.ahlamState = { targetKills: 15, projectiles: [], killFeed: [] };
+    }
+    const weaponId: AhlamWeaponId = p.ahlamWeapon ?? pickRandomAhlamWeapon().id;
+    p.ahlamWeapon = weaponId;
+    const def = AHLAM_WEAPON_BY_ID[weaponId];
+    p.attackCooldown = def.cooldown;
+    p.attackSwingTimer = 0.18;
+
+    let baseAngle =
+      typeof aimAngle === 'number' && Number.isFinite(aimAngle) ? aimAngle : p.facing;
+    // Slight auto-assist if no explicit mouse aim (e.g., mobile touch)
+    if (aimAngle === undefined) {
+      let bestDist = 420;
+      let bestAng: number | null = null;
+      for (const other of this.players) {
+        if (other.id === p.id || !other.alive) continue;
+        const d = Math.hypot(other.x - p.x, other.y - p.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestAng = Math.atan2(other.y - p.y, other.x - p.x);
+        }
+      }
+      if (bestAng !== null) baseAngle = bestAng;
+    }
+    p.facing = baseAngle;
+
+    for (let i = 0; i < def.pellets; i++) {
+      const spreadOffset =
+        def.pellets === 1
+          ? (Math.random() - 0.5) * def.spread
+          : ((i / Math.max(1, def.pellets - 1)) - 0.5) * def.spread +
+            (Math.random() - 0.5) * 0.04;
+      const ang = baseAngle + spreadOffset;
+      this.projCounter += 1;
+      const proj: AhlamProjectile = {
+        id: `ah_${this.projCounter}`,
+        ownerId: p.id,
+        weaponId: def.id,
+        x: p.x + Math.cos(ang) * 20,
+        y: p.y + Math.sin(ang) * 20,
+        vx: Math.cos(ang) * def.speed,
+        vy: Math.sin(ang) * def.speed,
+        radius: def.radius,
+        damage: def.damage,
+        knockback: def.knockback,
+        life: def.range,
+        maxLife: def.range,
+        angle: ang,
+        spinSpeed: def.spinSpeed ?? 0,
+        color: def.color,
+        accent: def.accent,
+      };
+      this.ahlamState.projectiles.push(proj);
+      if (this.ahlamState.projectiles.length > 140) {
+        this.ahlamState.projectiles.shift();
+      }
+    }
+    this.pendingSounds.push(def.sound);
+  }
+
+  private damageAhlamPlayer(
+    victim: EntityPlayer,
+    killer: EntityPlayer | undefined,
+    weaponId: AhlamWeaponId,
+    damage: number,
+    hitVx: number,
+    hitVy: number,
+    knockback: number
+  ): void {
+    if (!victim.alive || victim.invulnTimer > 0) return;
+    const def = AHLAM_WEAPON_BY_ID[weaponId];
+    victim.hp -= damage;
+    victim.hitFlashTimer = 0.16;
+    if (killer) victim.lastHitById = killer.id;
+
+    const spd = Math.max(1, Math.hypot(hitVx, hitVy));
+    const nx = hitVx / spd;
+    const ny = hitVy / spd;
+    if (def.effect === 'yank') {
+      victim.vx -= nx * knockback * 1.15;
+      victim.vy -= ny * knockback * 1.15;
+    } else {
+      victim.vx += nx * knockback;
+      victim.vy += ny * knockback;
+    }
+    if (def.effect === 'slow') {
+      victim.slowTimer = 2.1;
+      this.spawnParticles(victim.x, victim.y, '#bae6fd', 8, 95);
+    } else if (def.effect === 'slip') {
+      victim.slipTimer = 1.8;
+      // Sideways cartoon banana slip spin
+      victim.vx += -ny * 260;
+      victim.vy += nx * 260;
+      this.spawnParticles(victim.x, victim.y, '#facc15', 7, 90);
+    } else {
+      this.spawnParticles(victim.x, victim.y, def.accent, 6, 100);
+    }
+
+    if (victim.hp <= 0) {
+      victim.hp = 0;
+      victim.alive = false;
+      victim.respawnTimer = 2.2;
+      this.spawnParticles(victim.x, victim.y, def.color, 18, 175);
+      this.spawnParticles(victim.x, victim.y, def.accent, 10, 140);
+      this.shakeIntensity = Math.max(this.shakeIntensity, 5);
+
+      const attacker =
+        killer || (victim.lastHitById ? this.playerById.get(victim.lastHitById) : undefined);
+      if (attacker && attacker.id !== victim.id) {
+        attacker.kills += 1;
+        // Swap weapon immediately on every kill — fever-dream Gun Game!
+        const nextWep = pickRandomAhlamWeapon(attacker.ahlamWeapon);
+        attacker.ahlamWeapon = nextWep.id;
+        attacker.hp = Math.min(attacker.maxHp, attacker.hp + 20);
+        if (this.ahlamState) {
+          this.ahlamState.killFeed.unshift({
+            id: `kf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            killerName: attacker.name,
+            victimName: victim.name,
+            weaponId,
+            timer: 4.5,
+          });
+          if (this.ahlamState.killFeed.length > 4) {
+            this.ahlamState.killFeed.length = 4;
+          }
+        }
+        this.bannerText = `${attacker.name} ← ${nextWep.nameAr}!`;
+        this.bannerColor = nextWep.isWeird ? '#f43f5e' : '#38bdf8';
+        this.bannerTimer = 1.65;
+
+        if (attacker.kills >= (this.ahlamState?.targetKills ?? 15)) {
+          this.phase = 'ENDED';
+          this.winnerId = attacker.id;
+          this.winnerName = attacker.name;
+          this.winnerTeam = 'ffa';
+          this.pendingSounds.push('whistle');
+          if (!this.rewardsGranted) {
+            this.rewardsGranted = true;
+            for (const pl of this.players) {
+              const won = pl.id === attacker.id;
+              this.pendingRewards.push({
+                playerId: pl.id,
+                coins: won ? 85 : 25,
+                win: won,
+                goals: 0,
+                kills: pl.kills,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private stepAhlamAlAsrLogic(dt: number): void {
+    if (!this.ahlamState) {
+      this.ahlamState = { targetKills: 15, projectiles: [], killFeed: [] };
+    }
+    const st = this.ahlamState;
+    for (let i = st.killFeed.length - 1; i >= 0; i--) {
+      st.killFeed[i].timer -= dt;
+      if (st.killFeed[i].timer <= 0) st.killFeed.splice(i, 1);
+    }
+
+    const solids = this.world.solidRects || [];
+    for (let i = st.projectiles.length - 1; i >= 0; i--) {
+      const pr = st.projectiles[i];
+      pr.life -= dt;
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      pr.angle += pr.spinSpeed * dt;
+
+      let expired =
+        pr.life <= 0 ||
+        pr.x < 16 ||
+        pr.y < 16 ||
+        pr.x > this.world.width - 16 ||
+        pr.y > this.world.height - 16;
+
+      if (!expired) {
+        for (let rIdx = 0; rIdx < solids.length; rIdx++) {
+          const r = solids[rIdx];
+          if (
+            pr.x + pr.radius > r.x &&
+            pr.x - pr.radius < r.x + r.w &&
+            pr.y + pr.radius > r.y &&
+            pr.y - pr.radius < r.y + r.h
+          ) {
+            expired = true;
+            this.spawnParticles(pr.x, pr.y, pr.color, 5, 85);
+            break;
+          }
+        }
+      }
+
+      if (!expired) {
+        for (const target of this.players) {
+          if (!target.alive || target.id === pr.ownerId || target.invulnTimer > 0) continue;
+          if (Math.hypot(target.x - pr.x, target.y - pr.y) < target.radius + pr.radius + 3) {
+            const owner = this.playerById.get(pr.ownerId);
+            this.damageAhlamPlayer(target, owner, pr.weaponId, pr.damage, pr.vx, pr.vy, pr.knockback);
+            expired = true;
+            break;
+          }
+        }
+      }
+
+      if (expired) {
+        const def = AHLAM_WEAPON_BY_ID[pr.weaponId];
+        if ((def.effect === 'splash' || def.effect === 'thorn') && def.splashRadius) {
+          const owner = this.playerById.get(pr.ownerId);
+          this.spawnParticles(pr.x, pr.y, def.accent, 14, 150);
+          for (const target of this.players) {
+            if (!target.alive || target.id === pr.ownerId || target.invulnTimer > 0) continue;
+            const d = Math.hypot(target.x - pr.x, target.y - pr.y);
+            if (d < def.splashRadius) {
+              this.damageAhlamPlayer(
+                target,
+                owner,
+                pr.weaponId,
+                Math.round(pr.damage * 0.6),
+                target.x - pr.x,
+                target.y - pr.y,
+                pr.knockback * 0.7
+              );
+            }
+          }
+        }
+        st.projectiles.splice(i, 1);
       }
     }
   }

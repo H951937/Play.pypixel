@@ -1786,6 +1786,41 @@ class MultiplayerServer {
       ...(pyArenaForSnap ? { pyArena: pyArenaForSnap } : {}),
       ...(room.mode === 'BALL_TAG' && sim.ballTag ? { ballTag: sim.ballTag } : {}),
       ...(sanitizedBrainQuiz ? { brainQuiz: sanitizedBrainQuiz } : {}),
+      ...(room.mode === 'ROCKET_GHALABA' && sim.rocketState
+        ? {
+            rocketState: {
+              ...sim.rocketState,
+              overtimeElapsed: r1(sim.rocketState.overtimeElapsed),
+              boostPads: sim.rocketState.boostPads.map((bp) => ({
+                ...bp,
+                respawnTimer: r1(bp.respawnTimer),
+              })),
+              explosion: sim.rocketState.explosion
+                ? {
+                    ...sim.rocketState.explosion,
+                    timer: r1(sim.rocketState.explosion.timer),
+                  }
+                : null,
+            },
+          }
+        : {}),
+      ...(room.mode === 'AHLAM_ALASR' && sim.ahlamState
+        ? {
+            ahlamState: {
+              targetKills: sim.ahlamState.targetKills,
+              killFeed: sim.ahlamState.killFeed.map((kf) => ({ ...kf, timer: r1(kf.timer) })),
+              projectiles: sim.ahlamState.projectiles.map((pr) => ({
+                ...pr,
+                x: r1(pr.x),
+                y: r1(pr.y),
+                vx: r1(pr.vx),
+                vy: r1(pr.vy),
+                life: r1(pr.life),
+                angle: r2(pr.angle),
+              })),
+            },
+          }
+        : {}),
       soundEvents: sim.drainSoundEvents(),
       rewards: drainedRewards,
       population,
@@ -1825,6 +1860,17 @@ class MultiplayerServer {
         compactObj.emoteId = p.emoteId;
         compactObj.emoteTimer = r1(p.emoteTimer);
         if (p.emoteFlagId) compactObj.emoteFlagId = p.emoteFlagId;
+      }
+      if (room.mode === 'ROCKET_GHALABA') {
+        compactObj.boost = Math.round(p.boost ?? 100);
+        if (p.flipTimer && p.flipTimer > 0) compactObj.flipTimer = r1(p.flipTimer);
+      }
+      if (room.mode === 'AHLAM_ALASR') {
+        compactObj.hp = Math.round(p.hp);
+        compactObj.maxHp = p.maxHp;
+        if (p.ahlamWeapon) compactObj.ahlamWeapon = p.ahlamWeapon;
+        if (p.slowTimer && p.slowTimer > 0) compactObj.slowTimer = r1(p.slowTimer);
+        if (p.slipTimer && p.slipTimer > 0) compactObj.slipTimer = r1(p.slipTimer);
       }
       if (isVoid) {
         compactObj.hp = p.hp;

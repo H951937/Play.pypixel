@@ -155,6 +155,10 @@ export const TRANSLATIONS = {
     npcBrainQuizSub: '30-Round Football Trivia',
     npcPyBasket: 'PY-basket',
     npcPyBasketSub: 'Big Court · +2 / +3 · First to 21',
+    npcRocketGhalaba: 'Rocket Ghalaba',
+    npcRocketGhalabaSub: 'Car Soccer · 5:00 · Overtime',
+    npcAhlamAlAsr: 'Ahlam Al-Asr',
+    npcAhlamAlAsrSub: 'Weird Gun-Swap Shooter',
     // Menus & Lobbies
     waitingLobby: 'Waiting Lobby',
     playersCount: 'Players',
@@ -436,6 +440,10 @@ export const TRANSLATIONS = {
     npcBrainQuizSub: '30 جولة منوعه وتحدي',
     npcPyBasket: 'PY-basket',
     npcPyBasketSub: 'ملعب كبير · +2 / +3 · أول فريق لـ 21',
+    npcRocketGhalaba: 'روكت ليج الغلابـه',
+    npcRocketGhalabaSub: 'سيارات + كرة · 5:00 · أوفر تايم',
+    npcAhlamAlAsr: 'أحلام العصـر',
+    npcAhlamAlAsrSub: 'شوتر · كل قتلة سلاح غريـب',
     // Menus & Lobbies
     waitingLobby: 'لوبي الانتظـار',
     playersCount: 'اللاعبون',

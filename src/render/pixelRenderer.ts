@@ -1573,6 +1573,8 @@ function drawUniqueNpc(
     BALL_TAG: '#dfb48c',
     BRAIN_QUIZ: '#f7d9c4',
     PY_BASKET: '#a96e44',
+    ROCKET_GHALABA: '#d4a373',
+    AHLAM_ALASR: '#f2cbb0',
   };
 
   const hairMap: Record<LobbyNpc['id'], { style: HairStyleId; color: string }> = {
@@ -1586,6 +1588,8 @@ function drawUniqueNpc(
     BALL_TAG: { style: 'buzz', color: '#141418' },
     BRAIN_QUIZ: { style: 'side', color: '#854d27' },
     PY_BASKET: { style: 'fade', color: '#141418' },
+    ROCKET_GHALABA: { style: 'spiky', color: '#0ea5e9' },
+    AHLAM_ALASR: { style: 'curly', color: '#f43f5e' },
   };
 
   // SkyWars purple pixel cape behind character
@@ -1742,6 +1746,34 @@ function drawUniqueNpc(
     ctx.fillStyle = '#090b10';
     ctx.fillRect(13, 13, 9, 1);
     ctx.fillRect(17, 9, 1, 9);
+  } else if (npc.id === 'ROCKET_GHALABA') {
+    // Racing visor + mini pixel turbo car badge
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-4 * p, -8.5 * p, 8 * p, 2.2 * p);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-3 * p, -8 * p, 6 * p, 1.3 * p);
+    // Mini pixel car
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(9, 10, 18, 10);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(11, 12, 14, 6);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(7, 13, 4, 4);
+  } else if (npc.id === 'AHLAM_ALASR') {
+    // Surreal fever-dream crown + mini pixel watermelon slice
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-4 * p, -12 * p, 8 * p, 3 * p);
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(-3 * p, -11 * p, 6 * p, 2 * p);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-1 * p, -12 * p, 2 * p, 2 * p);
+    // Mini watermelon next to feet
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(11, 8, 14, 12);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(13, 10, 10, 8);
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(14, 11, 8, 5);
   }
 
   // Crisp live player count badge right above the NPC name tag
@@ -2506,6 +2538,17 @@ export class PixelRenderer {
       );
       this.drawBlitSlice(ctx, bg, width, height);
       this.drawPyBasketDynamic(ctx, sim);
+    } else if (sim.mode === 'ROCKET_GHALABA') {
+      const bg = this.getOrBuildCache('ROCKET_GHALABA_PX_V1', sim.world.width, sim.world.height, (c) =>
+        this.bakeRocketGhalabaArena(c, sim), true
+      );
+      this.drawBlitSlice(ctx, bg, width, height);
+      this.drawRocketGhalabaDynamic(ctx, sim);
+    } else if (sim.mode === 'AHLAM_ALASR') {
+      const bg = this.getOrBuildCache('AHLAM_ALASR_PX_V1', sim.world.width, sim.world.height, (c) =>
+        this.bakeAhlamAlAsrArena(c, sim), true
+      );
+      this.drawBlitSlice(ctx, bg, width, height);
     } else if (sim.mode.startsWith('ONE_NET')) {
       const bg = this.getOrBuildCache('ONE_NET_PX_V2', sim.world.width, sim.world.height, (c) =>
         this.bakeOneNetPitch(c, sim), true
@@ -2581,8 +2624,9 @@ export class PixelRenderer {
       sim.mode !== 'LOBBY' &&
       sim.mode !== 'ONE_NET_SOLO' &&
       sim.mode !== 'POTATOLIGA_PYARENA' &&
-      sim.mode !== 'BRAIN_QUIZ';
-    const showHp = sim.world.isVoidWorld;
+      sim.mode !== 'BRAIN_QUIZ' &&
+      sim.mode !== 'AHLAM_ALASR';
+    const showHp = sim.world.isVoidWorld || sim.mode === 'AHLAM_ALASR';
 
     for (let i = 0; i < this.visibleScratch.length; i++) {
       const p = this.visibleScratch[i];
@@ -2612,6 +2656,15 @@ export class PixelRenderer {
           : null;
       const pyKitCol = pyActiveTeam?.color;
       const bodyColor = pyKitCol || (isTeamGame ? TEAM_COLORS[p.team] || p.color : p.color);
+      if (sim.mode === 'ROCKET_GHALABA' && sim.phase !== 'WAITING') {
+        drawPixelRocketCar(ctx, p.x, p.y, p.facing, bodyColor, p.name, {
+          isHuman: p.isHuman,
+          flipping: Boolean(p.flipTimer && p.flipTimer > 0),
+          boosting: Boolean((p.boost ?? 100) < 99 && Math.hypot(p.vx, p.vy) > 300),
+          boostPct: Math.max(0, Math.min(1, (p.boost ?? 100) / 100)),
+        });
+        continue;
+      }
       const faceColor = p.skinColor || (p.isKeeper ? '#f5d0a9' : '#dfb48c');
       drawCharacter(ctx, p.x, p.y, p.facing, bodyColor, faceColor, p.number, p.name, {
         hitFlash: p.hitFlashTimer > 0,
@@ -2644,8 +2697,32 @@ export class PixelRenderer {
           : null,
       });
 
+      // Frost / banana-slip status rings in Ahlam Al-Asr
+      if (sim.mode === 'AHLAM_ALASR') {
+        if (p.slowTimer && p.slowTimer > 0) {
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(Math.round(p.x), Math.round(p.y), 20, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (p.slipTimer && p.slipTimer > 0) {
+          ctx.save();
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          const slipSpin = performance.now() * 0.006;
+          ctx.arc(Math.round(p.x), Math.round(p.y), 22, slipSpin, slipSpin + Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       // Crisp melee sword swing slash arc in SkyWars / BedWars / Bridge
-      if (showHp && p.attackSwingTimer && p.attackSwingTimer > 0) {
+      if (showHp && sim.world.isVoidWorld && p.attackSwingTimer && p.attackSwingTimer > 0) {
         const prog = 1 - p.attackSwingTimer / 0.22;
         const arcAngle = p.facing - 0.85 + prog * 1.7;
         ctx.save();
@@ -2665,6 +2742,18 @@ export class PixelRenderer {
         );
         ctx.restore();
       }
+    }
+
+    // Draw Ahlam Al-Asr flying weird projectiles!
+    if (sim.mode === 'AHLAM_ALASR' && sim.ahlamState?.projectiles?.length) {
+      for (const pr of sim.ahlamState.projectiles) {
+        drawAhlamProjectile(ctx, pr.weaponId, pr.x, pr.y, pr.angle, pr.radius, pr.color, pr.accent);
+      }
+    }
+
+    // Draw exclusive Rocket Ghalaba Goal Explosion shockwave on top of everything!
+    if (sim.mode === 'ROCKET_GHALABA' && sim.rocketState?.explosion) {
+      drawRocketGoalExplosion(ctx, sim.rocketState.explosion);
     }
 
     for (let i = 0; i < sim.particles.length; i++) {
@@ -8094,6 +8183,168 @@ export class PixelRenderer {
       }
     }
   }
+
+  private bakeRocketGhalabaArena(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const w = sim.world.width;
+    const h = sim.world.height;
+    const p = sim.world.pitchBounds!;
+    // Dark industrial neon-stadium outer surround
+    ctx.fillStyle = '#090e1a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#111b2e';
+    for (let y = 0; y < h; y += 32) {
+      for (let x = 0; x < w; x += 32) {
+        if ((x + y) % 64 === 0) ctx.fillRect(x, y, 30, 30);
+      }
+    }
+    // Outer wall bevel
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(p.x - 16, p.y - 16, p.w + 32, p.h + 32);
+    // Metallic night-turf pitch stripes
+    const stripes = 12;
+    const sw = p.w / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#113a36' : '#0f312e';
+      ctx.fillRect(p.x + i * sw, p.y, sw + 1, p.h);
+    }
+    // Subtle corner chamfer bumpers matching ball physics
+    const ch = 68;
+    ctx.fillStyle = '#334155';
+    const corners: [number, number, number, number][] = [
+      [p.x, p.y, 1, 1],
+      [p.x + p.w, p.y, -1, 1],
+      [p.x, p.y + p.h, 1, -1],
+      [p.x + p.w, p.y + p.h, -1, -1],
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + sx * ch, cy);
+      ctx.lineTo(cx, cy + sy * ch);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * ch, cy);
+      ctx.lineTo(cx, cy + sy * ch);
+      ctx.stroke();
+    }
+    // Glowing pitch lines
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(p.x, p.y, p.w, p.h);
+    ctx.beginPath();
+    ctx.moveTo(p.x + p.w / 2, p.y);
+    ctx.lineTo(p.x + p.w / 2, p.y + p.h);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(p.x + p.w / 2, p.y + p.h / 2, 92, 0, Math.PI * 2);
+    ctx.stroke();
+    // Goal pockets (Red defends left, Blue defends right)
+    const gTop = p.y + p.h / 2 - p.goalH / 2;
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+    ctx.fillRect(p.x - 56, gTop, 56, p.goalH);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(p.x - 56, gTop, 56, p.goalH);
+    ctx.fillStyle = 'rgba(59, 130, 246, 0.25)';
+    ctx.fillRect(p.x + p.w, gTop, 56, p.goalH);
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(p.x + p.w, gTop, 56, p.goalH);
+    // Goal boxes
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(p.x, p.y + p.h / 2 - 140, 130, 280);
+    ctx.strokeRect(p.x + p.w - 130, p.y + p.h / 2 - 140, 130, 280);
+  }
+
+  private drawRocketGhalabaDynamic(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const pads = sim.rocketState?.boostPads;
+    if (!pads) return;
+    const pulse = 0.72 + Math.sin(performance.now() * 0.0055) * 0.28;
+    for (const pad of pads) {
+      ctx.save();
+      ctx.translate(Math.round(pad.x), Math.round(pad.y));
+      // Base socket
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      if (pad.active) {
+        ctx.fillStyle = `rgba(250, 204, 21, ${0.28 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-4, -4, 8, 8);
+      } else {
+        const pct = Math.max(0, Math.min(1, 1 - pad.respawnTimer / 8));
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  private bakeAhlamAlAsrArena(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const w = sim.world.width;
+    const h = sim.world.height;
+    // Surreal fever-dream twilight sunset sky-floor checkerboard
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#2e1065');
+    grad.addColorStop(0.5, '#701a75');
+    grad.addColorStop(1, '#9a3412');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    const tile = 48;
+    for (let y = 0; y < h; y += tile) {
+      for (let x = 0; x < w; x += tile) {
+        if (((x / tile + y / tile) & 1) === 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.045)';
+          ctx.fillRect(x, y, tile - 2, tile - 2);
+        }
+      }
+    }
+    // Dreamy outer border
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+    // Soft center dream ring
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 130, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Floating pastel cover blocks from solidRects
+    const solids = sim.world.solidRects || [];
+    for (let i = 0; i < solids.length; i++) {
+      const r = solids[i];
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(r.x + 6, r.y + 8, r.w, r.h);
+      ctx.fillStyle = i === 0 ? '#f59e0b' : i % 2 === 0 ? '#38bdf8' : '#f43f5e';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(r.x + 4, r.y + 4, r.w - 8, 8);
+      ctx.strokeStyle = '#090b10';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+    }
+  }
 }
 
 /** Draw a stepped pixel-art circle outline on a P=2 grid */
@@ -8220,5 +8471,252 @@ export function drawPixelBall(
     px(-1, 2, 2, 1, patchCol);
   }
 
+  ctx.restore();
+}
+
+/** Draw a chunky pixel-art Rocket Ghalaba car facing `angle` */
+function drawPixelRocketCar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  color: string,
+  name: string,
+  opts: { isHuman?: boolean; flipping?: boolean; boosting?: boolean; boostPct?: number }
+): void {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ctx.fillRect(-20, -10, 40, 26);
+
+  ctx.save();
+  ctx.rotate(angle);
+  if (opts.flipping) {
+    ctx.scale(1.24, 0.86);
+  }
+  // Exhaust boost flame
+  if (opts.boosting) {
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(-34, -6, 14, 12);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(-28, -3, 8, 6);
+  }
+  // 4 chunky pixel wheels
+  ctx.fillStyle = '#090b10';
+  ctx.fillRect(-16, -16, 12, 6);
+  ctx.fillRect(6, -16, 12, 6);
+  ctx.fillRect(-16, 10, 12, 6);
+  ctx.fillRect(6, 10, 12, 6);
+  // Car chassis outline
+  ctx.fillStyle = '#090b10';
+  ctx.fillRect(-22, -13, 44, 26);
+  // Main painted body
+  ctx.fillStyle = color;
+  ctx.fillRect(-20, -11, 40, 22);
+  // Center racing stripe
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillRect(-18, -2, 36, 4);
+  // Windshield + rear spoiler
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(2, -8, 10, 16);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(4, -6, 6, 12);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(-22, -11, 5, 22);
+  // Bright headlights
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(19, -9, 3, 5);
+  ctx.fillRect(19, 4, 3, 5);
+  ctx.restore();
+
+  // Compact name tag + mini boost strip for human car
+  ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#090b10';
+  ctx.fillText(name, 1, -26);
+  ctx.fillStyle = opts.isHuman ? '#fde047' : '#f8fafc';
+  ctx.fillText(name, 0, -27);
+  if (opts.isHuman) {
+    const bw = 34;
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-bw / 2 - 1, -23, bw + 2, 5);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-bw / 2, -22, Math.round(bw * (opts.boostPct ?? 1)), 3);
+  }
+  ctx.restore();
+}
+
+/** Exclusive Rocket Ghalaba Goal Explosion animation */
+function drawRocketGoalExplosion(
+  ctx: CanvasRenderingContext2D,
+  exp: { x: number; y: number; color: string; timer: number; maxTimer: number }
+): void {
+  const prog = Math.max(0, Math.min(1, 1 - exp.timer / Math.max(0.01, exp.maxTimer)));
+  const fade = 1 - prog;
+  ctx.save();
+  ctx.translate(Math.round(exp.x), Math.round(exp.y));
+
+  // Core blinding flash
+  if (prog < 0.35) {
+    const r = 40 + prog * 260;
+    const g = ctx.createRadialGradient(0, 0, 8, 0, 0, r);
+    g.addColorStop(0, `rgba(255,255,255,${(1 - prog / 0.35) * 0.95})`);
+    g.addColorStop(0.5, exp.color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Dual expanding shockwave rings
+  const ring1 = 35 + prog * 360;
+  ctx.strokeStyle = exp.color;
+  ctx.globalAlpha = fade * 0.92;
+  ctx.lineWidth = Math.max(2, 18 * fade);
+  ctx.beginPath();
+  ctx.arc(0, 0, ring1, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const ring2 = 20 + prog * 260;
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = Math.max(2, 10 * fade);
+  ctx.beginPath();
+  ctx.arc(0, 0, ring2, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Radial exploding pixel shards
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + prog * 0.9;
+    const d = 28 + prog * (220 + (i % 3) * 55);
+    const sz = Math.max(4, Math.round(14 * fade));
+    ctx.fillStyle = i % 2 === 0 ? '#facc15' : exp.color;
+    ctx.fillRect(Math.round(Math.cos(a) * d - sz / 2), Math.round(Math.sin(a) * d - sz / 2), sz, sz);
+  }
+  ctx.restore();
+}
+
+/** Custom recognizable pixel-art sprites for all 18 Ahlam Al-Asr weapons! */
+function drawAhlamProjectile(
+  ctx: CanvasRenderingContext2D,
+  weaponId: string,
+  x: number,
+  y: number,
+  angle: number,
+  radius: number,
+  color: string,
+  accent: string
+): void {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(angle);
+  const r = Math.max(5, radius);
+
+  if (weaponId === 'watermelon') {
+    ctx.fillStyle = '#090b10';
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#16a34a';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-4, -3, 2, 3);
+    ctx.fillRect(3, 1, 2, 3);
+  } else if (weaponId === 'snowball') {
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f0f9ff';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (weaponId === 'shibshib') {
+    // Classic flying flip-flop!
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-13, -7, 26, 14);
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(-11, -5, 22, 10);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(0, -5, 3, 10);
+    ctx.fillRect(-2, -1, 10, 2);
+  } else if (weaponId === 'pan') {
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-18, -3, 14, 6);
+    ctx.beginPath();
+    ctx.arc(4, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.arc(4, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (weaponId === 'banana') {
+    ctx.strokeStyle = '#090b10';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 6, 11, -Math.PI * 0.85, -Math.PI * 0.15);
+    ctx.stroke();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 6, 11, -Math.PI * 0.85, -Math.PI * 0.15);
+    ctx.stroke();
+  } else if (weaponId === 'chicken') {
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-11, -6, 20, 12);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(9, -4, 5, 8);
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(5, -3, 3, 3);
+  } else if (weaponId === 'shawarma') {
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(-12, -5, 24, 10);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(-8, -3, 16, 6);
+  } else if (weaponId === 'plunger') {
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(-14, -2, 16, 4);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(2, -9, 9, 18);
+  } else if (weaponId === 'pizza') {
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(13, 0);
+    ctx.lineTo(-10, -10);
+    ctx.lineTo(-10, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-4, -3, 4, 4);
+    ctx.fillRect(-6, 3, 4, 4);
+  } else if (weaponId === 'brick') {
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-14, -9, 28, 18);
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(-12, -7, 24, 14);
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillRect(-8, -3, 6, 3);
+  } else if (weaponId === 'cactus') {
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(-6, -12, 12, 24);
+    ctx.fillRect(-12, -4, 6, 8);
+    ctx.fillRect(6, -6, 6, 8);
+  } else {
+    // Crisp glowing bullet / dallah / keyboard / ladle fallback
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-r - 1, -r + 1, (r + 1) * 2, (r - 1) * 2);
+    ctx.fillStyle = color;
+    ctx.fillRect(-r + 1, -r + 2, (r - 1) * 2, (r - 2) * 2);
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, -2, r - 1, 4);
+  }
   ctx.restore();
 }

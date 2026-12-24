@@ -371,7 +371,9 @@ export function TouchControls({
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              if (isVoidWorld) {
+              const isInstant =
+                isVoidWorld || mode === 'AHLAM_ALASR' || mode === 'ROCKET_GHALABA';
+              if (isInstant) {
                 inputManager.triggerAction();
               } else {
                 (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -397,7 +399,17 @@ export function TouchControls({
                 : 'bg-gradient-to-br from-teal-400 via-emerald-500 to-cyan-600 border-teal-100/85 text-slate-950 shadow-[0_8px_20px_rgba(20,184,166,0.45)]'
             }`}
           >
-            {isVoidWorld ? t.attackBtn : t.kickBtn}
+            {mode === 'AHLAM_ALASR'
+              ? lang === 'ar'
+                ? 'إطلاق'
+                : 'FIRE'
+              : mode === 'ROCKET_GHALABA'
+              ? lang === 'ar'
+                ? 'دفعة'
+                : 'FLIP'
+              : isVoidWorld
+              ? t.attackBtn
+              : t.kickBtn}
           </button>
         </div>
       </div>

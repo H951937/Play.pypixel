@@ -142,7 +142,9 @@ export type GameModeId =
   | 'SKYWARS_SQUAD'
   | 'BALL_TAG'
   | 'BRAIN_QUIZ'
-  | 'PY_BASKET';
+  | 'PY_BASKET'
+  | 'ROCKET_GHALABA'
+  | 'AHLAM_ALASR';
 
 export type NpcType =
   | 'SOCCER'
@@ -154,7 +156,9 @@ export type NpcType =
   | 'SKYWARS'
   | 'BALL_TAG'
   | 'BRAIN_QUIZ'
-  | 'PY_BASKET';
+  | 'PY_BASKET'
+  | 'ROCKET_GHALABA'
+  | 'AHLAM_ALASR';
 
 export type TeamId = 'red' | 'blue' | 'green' | 'yellow' | 'keeper' | 'ffa';
 
@@ -270,6 +274,7 @@ export interface InputState {
   placeJustPressed: boolean; // Place block / secondary
   interactJustPressed: boolean; // E / NPC / Chest
   hotbarSlot: number; // 0..3
+  aimAngle?: number; // optional mouse aim angle for Ahlam Al-Asr shooter
 }
 
 export interface EntityPlayer {
@@ -328,6 +333,13 @@ export interface EntityPlayer {
   emoteId?: EmoteId;
   emoteTimer?: number;
   emoteFlagId?: CheerFlagId;
+  // Rocket Ghalaba car fields
+  boost?: number; // 0..100
+  flipTimer?: number;
+  // Ahlam Al-Asr shooter fields
+  ahlamWeapon?: AhlamWeaponId;
+  slowTimer?: number;
+  slipTimer?: number;
   // Smooth interpolation targets for remote entities
   targetX?: number;
   targetY?: number;
@@ -427,6 +439,8 @@ export interface LobbyNpc {
     | 'npcBallTag'
     | 'npcBrainQuiz'
     | 'npcPyBasket'
+    | 'npcRocketGhalaba'
+    | 'npcAhlamAlAsr'
     | 'npcUltras';
   subKey:
     | 'npcSoccerSub'
@@ -439,6 +453,8 @@ export interface LobbyNpc {
     | 'npcBallTagSub'
     | 'npcBrainQuizSub'
     | 'npcPyBasketSub'
+    | 'npcRocketGhalabaSub'
+    | 'npcAhlamAlAsrSub'
     | 'npcUltrasSub';
 }
 
@@ -479,7 +495,15 @@ export type SoundEventKind =
   | 'trickKick'
   | 'tagOut'
   | 'quizCorrect'
-  | 'quizWrong';
+  | 'quizWrong'
+  | 'goalHorn'
+  | 'gunShot'
+  | 'slap'
+  | 'bonk'
+  | 'splat'
+  | 'squeak'
+  | 'frost'
+  | 'boostPad';
 
 export type PyArenaKitPattern =
   | 'solid'
@@ -689,11 +713,89 @@ export interface ServerSnapshotPayload {
   pyArena?: PyArenaState;
   ballTag?: BallTagState;
   brainQuiz?: BrainQuizState;
+  rocketState?: RocketGhalabaState;
+  ahlamState?: AhlamAlAsrState;
   soundEvents: SoundEventKind[];
   rewards: MatchRewardEvent[];
   population: ServerPopulationInfo;
   ackSeq?: number;
   ackSeqByPlayer?: Record<string, number>;
+}
+
+export type AhlamWeaponId =
+  | 'pistol'
+  | 'shotgun'
+  | 'smg'
+  | 'sniper'
+  | 'snowball'
+  | 'watermelon'
+  | 'shibshib'
+  | 'pan'
+  | 'banana'
+  | 'chicken'
+  | 'shawarma'
+  | 'plunger'
+  | 'dallah'
+  | 'keyboard'
+  | 'pizza'
+  | 'cactus'
+  | 'brick'
+  | 'ladle';
+
+export interface BoostPadState {
+  id: string;
+  x: number;
+  y: number;
+  active: boolean;
+  respawnTimer: number;
+}
+
+export interface RocketGoalExplosion {
+  x: number;
+  y: number;
+  color: string;
+  timer: number;
+  maxTimer: number;
+}
+
+export interface RocketGhalabaState {
+  isOvertime: boolean;
+  overtimeElapsed: number;
+  boostPads: BoostPadState[];
+  explosion: RocketGoalExplosion | null;
+}
+
+export interface AhlamProjectile {
+  id: string;
+  ownerId: string;
+  weaponId: AhlamWeaponId;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  damage: number;
+  knockback: number;
+  life: number;
+  maxLife: number;
+  angle: number;
+  spinSpeed: number;
+  color: string;
+  accent: string;
+}
+
+export interface AhlamKillFeedEntry {
+  id: string;
+  killerName: string;
+  victimName: string;
+  weaponId: AhlamWeaponId;
+  timer: number;
+}
+
+export interface AhlamAlAsrState {
+  targetKills: number;
+  projectiles: AhlamProjectile[];
+  killFeed: AhlamKillFeedEntry[];
 }
 
 export interface BallTagState {
@@ -797,6 +899,11 @@ export interface HudSnapshot {
   pyArena?: PyArenaState;
   ballTag?: BallTagState;
   brainQuiz?: BrainQuizState;
+  rocketState?: RocketGhalabaState;
+  ahlamState?: AhlamAlAsrState;
+  humanBoost?: number;
+  humanWeapon?: AhlamWeaponId;
+  humanKills?: number;
   scoreboardRows: ScoreboardRow[];
   onlineCount: number;
   population: ServerPopulationInfo;

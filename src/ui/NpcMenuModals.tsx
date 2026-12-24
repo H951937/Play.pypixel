@@ -76,6 +76,12 @@ export function NpcMenuModal({
     if (npcType === 'PY_BASKET') {
       return countFor('PY_BASKET');
     }
+    if (npcType === 'ROCKET_GHALABA') {
+      return countFor('ROCKET_GHALABA');
+    }
+    if (npcType === 'AHLAM_ALASR') {
+      return countFor('AHLAM_ALASR');
+    }
     if (npcType === 'BEDWARS') {
       return (
         countFor('BEDWARS_SOLO') +
@@ -179,6 +185,8 @@ export function NpcMenuModal({
               {npcType === 'BALL_TAG' && t.npcBallTag}
               {npcType === 'BRAIN_QUIZ' && t.npcBrainQuiz}
               {npcType === 'PY_BASKET' && t.npcPyBasket}
+              {npcType === 'ROCKET_GHALABA' && t.npcRocketGhalaba}
+              {npcType === 'AHLAM_ALASR' && t.npcAhlamAlAsr}
             </h2>
             <span
               className={`font-mono-num text-[11px] font-bold px-2 py-0.5 border border-[#0b0e13] flex items-center gap-1.5 ${
@@ -545,6 +553,76 @@ export function NpcMenuModal({
               <span>{t.joinMatch} — PY-basket</span>
               <span className="font-mono-num text-[11px] bg-black/20 px-2 py-0.5 text-[#090b10]">
                 {countFor('PY_BASKET')} {playerUnit}
+              </span>
+            </button>
+          </div>
+        )}
+        {/* 11. ROCKET GHALABA (روكت ليج الغلابه) */}
+        {npcType === 'ROCKET_GHALABA' && (
+          <div className="space-y-3">
+            <div className="bg-[#0e1726] border border-sky-400/40 rounded-lg p-3 space-y-1.5 text-xs text-slate-200 leading-relaxed">
+              <div className="font-bold text-sky-300">
+                {lang === 'ar' ? 'قوانين الملعب:' : 'Match Rules:'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• مباراة سيارات وكرة عملاقة — مدة المباراة 5 دقائق كاملة.'
+                  : '• Car soccer with a giant ball — full 5:00 match.'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• في حال التعادل عند 0:00: وقت إضافي (أوفر تايم) واللي يسجل يفوز فوراً!'
+                  : '• Tied at 0:00? Golden Goal Overtime — next goal wins!'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• انفجار للمرمى مع كل هدف + بوق الملعب + Shift للنيترو و Space لدفعة سريعة!'
+                  : '• Explosive goal blast + stadium horn · Shift to Boost · Space to Flip!'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handlePickMode('ROCKET_GHALABA')}
+              className="w-full py-2.5 px-3 text-xs sm:text-sm font-bold text-[#090b10] bg-gradient-to-r from-sky-400 to-cyan-400 hover:brightness-110 border-2 border-black cursor-pointer flex items-center justify-between"
+            >
+              <span>{t.joinMatch} — {t.npcRocketGhalaba}</span>
+              <span className="font-mono-num text-[11px] bg-black/20 px-2 py-0.5 text-[#090b10]">
+                {countFor('ROCKET_GHALABA')} {playerUnit}
+              </span>
+            </button>
+          </div>
+        )}
+        {/* 12. AHLAM AL-ASR (احلام العصر) */}
+        {npcType === 'AHLAM_ALASR' && (
+          <div className="space-y-3">
+            <div className="bg-[#1e1030] border border-pink-400/45 rounded-lg p-3 space-y-1.5 text-xs text-slate-200 leading-relaxed">
+              <div className="font-bold text-pink-300">
+                {lang === 'ar' ? 'قوانين الفوضى:' : 'Chaos Rules:'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• شوتر مجنون (الكل ضد الكل) — أول لاعب يوصل 15 قتلة يفوز!'
+                  : '• Free-for-all chaos shooter — first to 15 kills wins!'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• مع كل قتلة يتغير سلاحك فوراً: أسلحة عادية أو أشياء غريبة!'
+                  : '• Every kill swaps your weapon: normal guns or absurd dream objects!'}
+              </div>
+              <div className="text-amber-300/95 font-semibold">
+                {lang === 'ar'
+                  ? '• كرة ثلج · بطيخة · شبشب · مقلاية · موزة · دجاجة مطاطية · شاورما · دلة · طوبة...'
+                  : '• Snowball · Watermelon · Flip-Flop · Pan · Banana · Chicken · Shawarma · Brick...'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handlePickMode('AHLAM_ALASR')}
+              className="w-full py-2.5 px-3 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-rose-500 via-fuchsia-500 to-amber-500 hover:brightness-110 border-2 border-black cursor-pointer flex items-center justify-between"
+            >
+              <span>{t.joinMatch} — {t.npcAhlamAlAsr}</span>
+              <span className="font-mono-num text-[11px] bg-black/30 px-2 py-0.5 text-white">
+                {countFor('AHLAM_ALASR')} {playerUnit}
               </span>
             </button>
           </div>
