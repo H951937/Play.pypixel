@@ -10,6 +10,12 @@ import type {
   TeamId,
   WorldBlock,
 } from '../types/game.ts';
+import {
+  CITY_BUILDINGS,
+  CITY_HEIGHT,
+  CITY_PITCHES,
+  CITY_WIDTH,
+} from './sportsCityData.ts';
 
 export const TILE_SIZE = 32;
 
@@ -64,10 +70,20 @@ export interface WorldConfig {
 }
 
 export const LOBBY_NPCS: LobbyNpc[] = [
+  // Evenly spaced 15-NPC circle around spawn/mini-pitch (cx=1200, cy=886, rx=345, ry=226)
+  {
+    id: 'POTATOLIGA',
+    x: 1200,
+    y: 660,
+    color: '#16a34a',
+    number: 1,
+    labelKey: 'npcPotatoliga',
+    subKey: 'npcPotatoligaSub',
+  },
   {
     id: 'SOCCER',
-    x: 500,
-    y: 360,
+    x: 1340,
+    y: 680,
     color: '#22c55e',
     number: 10,
     labelKey: 'npcSoccer',
@@ -75,8 +91,8 @@ export const LOBBY_NPCS: LobbyNpc[] = [
   },
   {
     id: 'DUELS',
-    x: 800,
-    y: 320,
+    x: 1456,
+    y: 735,
     color: '#ef4444',
     number: 7,
     labelKey: 'npcDuels',
@@ -84,71 +100,17 @@ export const LOBBY_NPCS: LobbyNpc[] = [
   },
   {
     id: 'ONE_NET',
-    x: 1100,
-    y: 360,
+    x: 1528,
+    y: 816,
     color: '#f59e0b',
     number: 1,
     labelKey: 'npcOneNet',
     subKey: 'npcOneNetSub',
   },
   {
-    id: 'POTATOLIGA',
-    x: 1100,
-    y: 560,
-    color: '#16a34a',
-    number: 1,
-    labelKey: 'npcPotatoliga',
-    subKey: 'npcPotatoligaSub',
-  },
-  {
-    id: 'OPEN_WORLD',
-    x: 500,
-    y: 780,
-    color: '#38bdf8',
-    number: 20,
-    labelKey: 'npcOpenWorld',
-    subKey: 'npcOpenWorldSub',
-  },
-  {
-    id: 'BEDWARS',
-    x: 800,
-    y: 820,
-    color: '#fb7185',
-    number: 99,
-    labelKey: 'npcBedWars',
-    subKey: 'npcBedWarsSub',
-  },
-  {
-    id: 'SKYWARS',
-    x: 1100,
-    y: 780,
-    color: '#a855f7',
-    number: 88,
-    labelKey: 'npcSkyWars',
-    subKey: 'npcSkyWarsSub',
-  },
-  {
-    id: 'BALL_TAG',
-    x: 620,
-    y: 465,
-    color: '#06b6d4',
-    number: 20,
-    labelKey: 'npcBallTag',
-    subKey: 'npcBallTagSub',
-  },
-  {
-    id: 'BRAIN_QUIZ',
-    x: 980,
-    y: 465,
-    color: '#eab308',
-    number: 30,
-    labelKey: 'npcBrainQuiz',
-    subKey: 'npcBrainQuizSub',
-  },
-  {
     id: 'PY_BASKET',
-    x: 620,
-    y: 720,
+    x: 1543,
+    y: 910,
     color: '#f97316',
     number: 23,
     labelKey: 'npcPyBasket',
@@ -156,21 +118,93 @@ export const LOBBY_NPCS: LobbyNpc[] = [
   },
   {
     id: 'ROCKET_GHALABA',
-    x: 980,
-    y: 720,
+    x: 1499,
+    y: 999,
     color: '#0ea5e9',
     number: 66,
     labelKey: 'npcRocketGhalaba',
     subKey: 'npcRocketGhalabaSub',
   },
   {
+    id: 'OPEN_WORLD',
+    x: 1403,
+    y: 1069,
+    color: '#38bdf8',
+    number: 20,
+    labelKey: 'npcOpenWorld',
+    subKey: 'npcOpenWorldSub',
+  },
+  {
+    id: 'HOT_POTATO_SPORE',
+    x: 1272,
+    y: 1107,
+    color: '#f97316',
+    number: 77,
+    labelKey: 'npcHotPotato',
+    subKey: 'npcHotPotatoSub',
+  },
+  {
+    id: 'LOGO_BATTLE',
+    x: 1128,
+    y: 1107,
+    color: '#ec4899',
+    number: 10,
+    labelKey: 'npcLogoBattle',
+    subKey: 'npcLogoBattleSub',
+  },
+  {
+    id: 'SHROOM_RUSH',
+    x: 997,
+    y: 1069,
+    color: '#f59e0b',
+    number: 55,
+    labelKey: 'npcShroomRush',
+    subKey: 'npcShroomRushSub',
+  },
+  {
+    id: 'BRAIN_QUIZ',
+    x: 901,
+    y: 999,
+    color: '#eab308',
+    number: 30,
+    labelKey: 'npcBrainQuiz',
+    subKey: 'npcBrainQuizSub',
+  },
+  {
+    id: 'BALL_TAG',
+    x: 857,
+    y: 910,
+    color: '#06b6d4',
+    number: 20,
+    labelKey: 'npcBallTag',
+    subKey: 'npcBallTagSub',
+  },
+  {
     id: 'AHLAM_ALASR',
-    x: 500,
-    y: 560,
+    x: 872,
+    y: 816,
     color: '#f43f5e',
     number: 44,
     labelKey: 'npcAhlamAlAsr',
     subKey: 'npcAhlamAlAsrSub',
+  },
+  {
+    id: 'SKYWARS',
+    x: 944,
+    y: 735,
+    color: '#a855f7',
+    number: 88,
+    labelKey: 'npcSkyWars',
+    subKey: 'npcSkyWarsSub',
+  },
+  {
+    id: 'BEDWARS',
+    x: 1060,
+    y: 680,
+    color: '#fb7185',
+    number: 99,
+    labelKey: 'npcBedWars',
+    subKey: 'npcBedWarsSub',
   },
 ];
 
@@ -225,7 +259,7 @@ export function blockKey(gx: number, gy: number): string {
 
 export function getTeamSpawn(mode: GameModeId, team: TeamId, world: WorldConfig): { x: number; y: number } {
   if (mode === 'LOBBY') {
-    return { x: 800, y: 560 };
+    return { x: 1200, y: 880 };
   }
   if (mode === 'POTATOLIGA_PYARENA') {
     // Players arrive OUTSIDE on the South Main Gate Promenade looking straight at the 2.5D green & glass PyArena front facade
@@ -240,6 +274,14 @@ export function getTeamSpawn(mode: GameModeId, team: TeamId, world: WorldConfig)
   if (mode === 'AHLAM_ALASR') {
     const sp = AHLAM_SPAWN_POINTS[Math.floor(Math.random() * AHLAM_SPAWN_POINTS.length)];
     return { x: sp.x + (Math.random() - 0.5) * 40, y: sp.y + (Math.random() - 0.5) * 40 };
+  }
+  if (mode === 'SHROOM_RUSH' || mode === 'HOT_POTATO_SPORE') {
+    const ang = Math.random() * Math.PI * 2;
+    const rad = mode === 'SHROOM_RUSH' ? 160 + Math.random() * 140 : 120 + Math.random() * 130;
+    return {
+      x: world.width / 2 + Math.cos(ang) * rad,
+      y: world.height / 2 + Math.sin(ang) * rad,
+    };
   }
   if (world.pitchBounds) {
     const p = world.pitchBounds;
@@ -264,7 +306,7 @@ export function getTeamSpawn(mode: GameModeId, team: TeamId, world: WorldConfig)
       y: world.height / 2 + Math.sin(angle) * dist,
     };
   }
-  if (mode === 'BRAIN_QUIZ') {
+  if (mode === 'BRAIN_QUIZ' || mode === 'LOGO_BATTLE') {
     return {
       x: world.width / 2 + (Math.random() - 0.5) * 240,
       y: world.height / 2 + (Math.random() - 0.5) * 140,
@@ -365,8 +407,8 @@ export function buildWorldForMode(mode: GameModeId): {
   if (mode === 'LOBBY') {
     return {
       world: {
-        width: 1600,
-        height: 1120,
+        width: 2400,
+        height: 1760,
         isVoidWorld: false,
       },
       blocks,
@@ -377,8 +419,8 @@ export function buildWorldForMode(mode: GameModeId): {
       balls: [
         {
           id: 'lobby_ball',
-          x: 800,
-          y: 560,
+          x: 1200,
+          y: 880,
           vx: 0,
           vy: 0,
           radius: 13,
@@ -617,53 +659,65 @@ export function buildWorldForMode(mode: GameModeId): {
   }
 
   if (mode === 'OPEN_WORLD') {
-    // 5 columns x 4 rows = 20 Stadiums in one continuous world
-    const cols = 5;
-    const rows = 4;
-    const sW = 680;
-    const sH = 440;
-    const gapX = 140;
-    const gapY = 140;
-    const padX = 120;
-    const padY = 120;
+    const solidRects: SolidRect[] = [];
 
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const index = r * cols + c;
-        const sx = padX + c * (sW + gapX);
-        const sy = padY + r * (sH + gapY);
-        stadiums.push({
-          index,
-          x: sx,
-          y: sy,
-          width: sW,
-          height: sH,
-          redScore: 0,
-          blueScore: 0,
-          winner: null,
-          resetTimer: 0,
-        });
-        balls.push({
-          id: `stadium_ball_${index}`,
-          x: sx + sW / 2,
-          y: sy + sH / 2,
-          vx: 0,
-          vy: 0,
-          radius: 13,
-          spin: 0,
-          lastTouchId: null,
-          lastTouchTeam: null,
-          squash: 0,
-          stadiumIndex: index,
-        });
+    // All 8 City Buildings (shops, bank, tower, sports centers, souq)
+    for (const b of CITY_BUILDINGS) {
+      solidRects.push({ x: b.x, y: b.y, w: b.w, h: b.h });
+    }
+
+    // 9 Varied Sports City Pitches (grass, street, hara, walled — 1v1 to 5v5)
+    for (const cp of CITY_PITCHES) {
+      stadiums.push({
+        index: cp.index,
+        x: cp.x,
+        y: cp.y,
+        width: cp.width,
+        height: cp.height,
+        redScore: 0,
+        blueScore: 0,
+        winner: null,
+        resetTimer: 0,
+        surface: cp.surface,
+        formatLabel: cp.formatLabel,
+        walled: cp.walled,
+        goalH: cp.goalH,
+        nameAr: cp.nameAr,
+        nameEn: cp.nameEn,
+      });
+      balls.push({
+        id: `stadium_ball_${cp.index}`,
+        x: cp.x + cp.width / 2,
+        y: cp.y + cp.height / 2,
+        vx: 0,
+        vy: 0,
+        radius: 13,
+        spin: 0,
+        lastTouchId: null,
+        lastTouchTeam: null,
+        squash: 0,
+        stadiumIndex: cp.index,
+      });
+      // For walled/cage pitches, add sturdy perimeter walls with wide top/bottom entry gates
+      if (cp.walled) {
+        const t = 10;
+        const gateW = 76;
+        const sideW = Math.max(24, (cp.width - gateW) / 2);
+        // Top wall split by entry gate
+        solidRects.push({ x: cp.x - t, y: cp.y - t, w: sideW + t, h: t });
+        solidRects.push({ x: cp.x + sideW + gateW, y: cp.y - t, w: sideW + t, h: t });
+        // Bottom wall split by entry gate
+        solidRects.push({ x: cp.x - t, y: cp.y + cp.height, w: sideW + t, h: t });
+        solidRects.push({ x: cp.x + sideW + gateW, y: cp.y + cp.height, w: sideW + t, h: t });
       }
     }
 
     return {
       world: {
-        width: padX * 2 + cols * sW + (cols - 1) * gapX,
-        height: padY * 2 + rows * sH + (rows - 1) * gapY,
+        width: CITY_WIDTH,
+        height: CITY_HEIGHT,
         isVoidWorld: false,
+        solidRects,
       },
       blocks,
       beds,
@@ -826,6 +880,57 @@ export function buildWorldForMode(mode: GameModeId): {
         w: 440,
         h: 400,
       },
+    };
+    return { world, blocks, beds, generators, chests, stadiums, balls };
+  }
+
+  if (mode === 'SHROOM_RUSH') {
+    const w = 1360;
+    const h = 900;
+    const world: WorldConfig = {
+      width: w,
+      height: h,
+      isVoidWorld: false,
+      solidRects: [
+        // Four scenic giant mushroom stump pillars providing bounce & weaving cover
+        { x: 340, y: 240, w: 64, h: 64 },
+        { x: w - 404, y: 240, w: 64, h: 64 },
+        { x: 340, y: h - 304, w: 64, h: 64 },
+        { x: w - 404, y: h - 304, w: 64, h: 64 },
+      ],
+      waitBox: { x: w / 2 - 220, y: h / 2 - 200, w: 440, h: 400 },
+    };
+    return { world, blocks, beds, generators, chests, stadiums, balls };
+  }
+
+  if (mode === 'HOT_POTATO_SPORE') {
+    const w = 1280;
+    const h = 860;
+    const world: WorldConfig = {
+      width: w,
+      height: h,
+      isVoidWorld: false,
+      solidRects: [
+        // Central mossy log & flanking mushroom cap bumpers for juicy chases
+        { x: w / 2 - 64, y: h / 2 - 24, w: 128, h: 48 },
+        { x: 280, y: 220, w: 56, h: 56 },
+        { x: w - 336, y: 220, w: 56, h: 56 },
+        { x: 280, y: h - 276, w: 56, h: 56 },
+        { x: w - 336, y: h - 276, w: 56, h: 56 },
+      ],
+      waitBox: { x: w / 2 - 220, y: h / 2 - 200, w: 440, h: 400 },
+    };
+    return { world, blocks, beds, generators, chests, stadiums, balls };
+  }
+
+  if (mode === 'LOGO_BATTLE') {
+    const w = 1160;
+    const h = 760;
+    const world: WorldConfig = {
+      width: w,
+      height: h,
+      isVoidWorld: false,
+      waitBox: { x: w / 2 - 220, y: h / 2 - 190, w: 440, h: 380 },
     };
     return { world, blocks, beds, generators, chests, stadiums, balls };
   }

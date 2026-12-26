@@ -144,7 +144,10 @@ export type GameModeId =
   | 'BRAIN_QUIZ'
   | 'PY_BASKET'
   | 'ROCKET_GHALABA'
-  | 'AHLAM_ALASR';
+  | 'AHLAM_ALASR'
+  | 'SHROOM_RUSH'
+  | 'HOT_POTATO_SPORE'
+  | 'LOGO_BATTLE';
 
 export type NpcType =
   | 'SOCCER'
@@ -158,7 +161,10 @@ export type NpcType =
   | 'BRAIN_QUIZ'
   | 'PY_BASKET'
   | 'ROCKET_GHALABA'
-  | 'AHLAM_ALASR';
+  | 'AHLAM_ALASR'
+  | 'SHROOM_RUSH'
+  | 'HOT_POTATO_SPORE'
+  | 'LOGO_BATTLE';
 
 export type TeamId = 'red' | 'blue' | 'green' | 'yellow' | 'keeper' | 'ffa';
 
@@ -441,6 +447,9 @@ export interface LobbyNpc {
     | 'npcPyBasket'
     | 'npcRocketGhalaba'
     | 'npcAhlamAlAsr'
+    | 'npcShroomRush'
+    | 'npcHotPotato'
+    | 'npcLogoBattle'
     | 'npcUltras';
   subKey:
     | 'npcSoccerSub'
@@ -455,11 +464,16 @@ export interface LobbyNpc {
     | 'npcPyBasketSub'
     | 'npcRocketGhalabaSub'
     | 'npcAhlamAlAsrSub'
+    | 'npcShroomRushSub'
+    | 'npcHotPotatoSub'
+    | 'npcLogoBattleSub'
     | 'npcUltrasSub';
 }
 
+export type PitchSurface = 'grass' | 'street' | 'hara' | 'walled';
+
 export interface StadiumInfo {
-  index: number; // 0..19
+  index: number;
   x: number;
   y: number;
   width: number;
@@ -468,6 +482,12 @@ export interface StadiumInfo {
   blueScore: number;
   winner: TeamId | null;
   resetTimer: number;
+  surface?: PitchSurface;
+  formatLabel?: string;
+  walled?: boolean;
+  goalH?: number;
+  nameAr?: string;
+  nameEn?: string;
 }
 
 export interface ScoreboardRow {
@@ -503,7 +523,8 @@ export type SoundEventKind =
   | 'splat'
   | 'squeak'
   | 'frost'
-  | 'boostPad';
+  | 'boostPad'
+  | 'potatoBoom';
 
 export type PyArenaKitPattern =
   | 'solid'
@@ -715,6 +736,9 @@ export interface ServerSnapshotPayload {
   brainQuiz?: BrainQuizState;
   rocketState?: RocketGhalabaState;
   ahlamState?: AhlamAlAsrState;
+  shroomRushState?: ShroomRushState;
+  hotPotatoState?: HotPotatoState;
+  logoBattleState?: LogoBattleState;
   soundEvents: SoundEventKind[];
   rewards: MatchRewardEvent[];
   population: ServerPopulationInfo;
@@ -796,6 +820,68 @@ export interface AhlamAlAsrState {
   targetKills: number;
   projectiles: AhlamProjectile[];
   killFeed: AhlamKillFeedEntry[];
+}
+
+export type MushroomItemKind = 'red' | 'blue' | 'gold' | 'poison';
+
+export interface MushroomItem {
+  id: string;
+  x: number;
+  y: number;
+  kind: MushroomItemKind;
+  bobPhase: number;
+}
+
+export interface ShroomRushState {
+  targetScore: number;
+  items: MushroomItem[];
+  scores: Record<string, number>;
+}
+
+export interface HotPotatoExplosion {
+  x: number;
+  y: number;
+  timer: number;
+  maxTimer: number;
+}
+
+export interface HotPotatoState {
+  round: number;
+  carrierId: string | null;
+  fuseLeft: number;
+  fuseMax: number;
+  passCooldown: number;
+  resetTimer: number;
+  explosion: HotPotatoExplosion | null;
+  lastVictimName: string | null;
+}
+
+export type LogoVoteRating = 'legendary' | 'great' | 'good' | 'meh' | 'bad';
+
+export interface LogoBattlePrompt {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  category: 'club' | 'player' | 'nation' | 'trophy';
+  grid: string; // 256 chars (16x16)
+}
+
+export interface LogoBattleState {
+  phase: 'drawing' | 'voting' | 'results';
+  promptId: string;
+  promptNameAr: string;
+  promptNameEn: string;
+  promptCategory: 'club' | 'player' | 'nation' | 'trophy';
+  promptGrid: string;
+  timeLeft: number;
+  voteOrder: string[];
+  voteIndex: number;
+  submissions: Record<string, string>;
+  readyIds: string[];
+  /** votes[targetPlayerId][voterPlayerId] = rating */
+  votes: Record<string, Record<string, LogoVoteRating>>;
+  scores: Record<string, number>;
+  artistNames: Record<string, string>;
 }
 
 export interface BallTagState {
@@ -886,6 +972,8 @@ export interface HudSnapshot {
   nearbyFanStore?: boolean;
   nearbyRestaurant?: boolean;
   nearbyPyScreen?: 'corner' | 'exterior' | null;
+  nearbyCityNpcId?: string | null;
+  humanTeam?: TeamId;
   humanEmoteId?: EmoteId | null;
   inVipZone: boolean;
   activeStadiumIndex: number;
@@ -901,9 +989,13 @@ export interface HudSnapshot {
   brainQuiz?: BrainQuizState;
   rocketState?: RocketGhalabaState;
   ahlamState?: AhlamAlAsrState;
+  shroomRushState?: ShroomRushState;
+  hotPotatoState?: HotPotatoState;
+  logoBattleState?: LogoBattleState;
   humanBoost?: number;
   humanWeapon?: AhlamWeaponId;
   humanKills?: number;
+  humanMushrooms?: number;
   scoreboardRows: ScoreboardRow[];
   onlineCount: number;
   population: ServerPopulationInfo;

@@ -15,6 +15,13 @@ import {
 import { sampleReplayFrame } from '../engine/replayRecorder';
 import { LOBBY_NPCS, TEAM_COLORS, TILE_SIZE } from '../engine/worldBuilders';
 import {
+  CITY_BUILDINGS,
+  CITY_CARS,
+  CITY_NPCS,
+  CITY_PITCHES,
+  CITY_TREES,
+} from '../engine/sportsCityData';
+import {
   CheerFlagId,
   EmoteId,
   GoalReplayClip,
@@ -1575,6 +1582,9 @@ function drawUniqueNpc(
     PY_BASKET: '#a96e44',
     ROCKET_GHALABA: '#d4a373',
     AHLAM_ALASR: '#f2cbb0',
+    SHROOM_RUSH: '#dfb48c',
+    HOT_POTATO_SPORE: '#c9936b',
+    LOGO_BATTLE: '#f7d9c4',
   };
 
   const hairMap: Record<LobbyNpc['id'], { style: HairStyleId; color: string }> = {
@@ -1590,6 +1600,9 @@ function drawUniqueNpc(
     PY_BASKET: { style: 'fade', color: '#141418' },
     ROCKET_GHALABA: { style: 'spiky', color: '#0ea5e9' },
     AHLAM_ALASR: { style: 'curly', color: '#f43f5e' },
+    SHROOM_RUSH: { style: 'none', color: '#f59e0b' },
+    HOT_POTATO_SPORE: { style: 'spiky', color: '#f97316' },
+    LOGO_BATTLE: { style: 'wavy', color: '#1e293b' },
   };
 
   // SkyWars purple pixel cape behind character
@@ -1774,6 +1787,60 @@ function drawUniqueNpc(
     ctx.fillRect(13, 10, 10, 8);
     ctx.fillStyle = '#f43f5e';
     ctx.fillRect(14, 11, 8, 5);
+  } else if (npc.id === 'SHROOM_RUSH') {
+    // Iconic spotted Golden/Red Mushroom Cap Hat!
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-6 * p, -12 * p, 12 * p, 4 * p);
+    ctx.fillRect(-5 * p, -14 * p, 10 * p, 2 * p);
+    ctx.fillRect(-3 * p, -15 * p, 6 * p, 1 * p);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-5 * p, -12 * p, 10 * p, 3 * p);
+    ctx.fillRect(-4 * p, -14 * p, 8 * p, 2 * p);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(-3 * p, -13 * p, 2 * p, 2 * p);
+    ctx.fillRect(2 * p, -12 * p, 2 * p, 1 * p);
+    // Tiny golden mushroom beside feet
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(10, 9, 12, 12);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(11, 10, 10, 5);
+    ctx.fillStyle = '#f5ebd6';
+    ctx.fillRect(14, 15, 4, 5);
+  } else if (npc.id === 'HOT_POTATO_SPORE') {
+    // Fiery sizzling potato beside NPC + orange headband
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-4 * p, -11 * p, 8 * p, 2 * p);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(-3 * p, -11 * p, 6 * p, 2 * p);
+    // Mini flaming potato bomb
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(9, 8, 16, 13);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(11, 10, 12, 9);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(15, 3, 4, 5);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(16, 5, 2, 3);
+  } else if (npc.id === 'LOGO_BATTLE') {
+    // Cozy artist beret hat
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(-5 * p, -12 * p, 10 * p, 3 * p);
+    ctx.fillStyle = '#ec4899';
+    ctx.fillRect(-4 * p, -12 * p, 8 * p, 2 * p);
+    ctx.fillRect(2 * p, -13 * p, 3 * p, 1 * p);
+    // Wooden paint palette with colorful dabs beside NPC
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(9, 7, 16, 13);
+    ctx.fillStyle = '#d9a066';
+    ctx.fillRect(11, 9, 12, 9);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(12, 10, 3, 3);
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(16, 10, 3, 3);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(13, 14, 3, 3);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(18, 14, 3, 3);
   }
 
   // Crisp live player count badge right above the NPC name tag
@@ -1839,6 +1906,8 @@ export class PixelRenderer {
   private cache = new Map<string, HTMLCanvasElement>();
   private pyArenaChunks = new Map<string, HTMLCanvasElement>();
   private pyArenaChunkVersion = '';
+  private sportsCityChunks = new Map<string, HTMLCanvasElement>();
+  private sportsCityChunkVersion = '';
   private pyLedCache = new Map<string, HTMLCanvasElement>();
   private pyJerseyCache = new Map<string, HTMLCanvasElement>();
   private pyScreenImgCache = new Map<string, HTMLImageElement>();
@@ -1909,6 +1978,11 @@ export class PixelRenderer {
       for (const c of this.pyJerseyCache.values()) this.releaseCanvas(c);
       this.pyJerseyCache.clear();
       this.pyScreenImgCache.clear();
+    }
+    if (activeMode !== 'OPEN_WORLD') {
+      for (const c of this.sportsCityChunks.values()) this.releaseCanvas(c);
+      this.sportsCityChunks.clear();
+      this.sportsCityChunkVersion = '';
     }
   }
 
@@ -2487,7 +2561,7 @@ export class PixelRenderer {
 
     if (sim.mode === 'LOBBY') {
       const bg = this.getOrBuildCache(
-        `LOBBY_PX_V6_${FONTS_READY_VERSION}`,
+        `LOBBY_PX_V10_CIRCLE_${FONTS_READY_VERSION}`,
         sim.world.width,
         sim.world.height,
         (c) => this.bakeLobbyWorld(c, sim.world.width, sim.world.height)
@@ -2499,11 +2573,9 @@ export class PixelRenderer {
       this.drawPyArenaChunked(ctx, sim, width, height);
       this.drawPyArenaDynamic(ctx, sim, width, height);
     } else if (sim.mode === 'OPEN_WORLD') {
-      const bg = this.getOrBuildCache('OPEN_WORLD_PX_V2', sim.world.width, sim.world.height, (c) =>
-        this.bakeOpenWorld(c, sim)
-      );
-      this.drawBlitSlice(ctx, bg, width, height);
+      this.drawSportsCityChunked(ctx, sim, width, height);
       this.drawOpenWorldScoreboards(ctx, sim, width, height);
+      this.drawSportsCityDynamic(ctx, sim, width, height);
     } else if (sim.world.isVoidWorld) {
       this.drawVoidWorld(ctx, sim, width, height);
       if (sim.phase === 'PLAYING' && human && human.alive && human.blocks > 0) {
@@ -2547,6 +2619,23 @@ export class PixelRenderer {
     } else if (sim.mode === 'AHLAM_ALASR') {
       const bg = this.getOrBuildCache('AHLAM_ALASR_PX_V1', sim.world.width, sim.world.height, (c) =>
         this.bakeAhlamAlAsrArena(c, sim), true
+      );
+      this.drawBlitSlice(ctx, bg, width, height);
+    } else if (sim.mode === 'SHROOM_RUSH') {
+      const bg = this.getOrBuildCache('SHROOM_RUSH_PX_V1', sim.world.width, sim.world.height, (c) =>
+        this.bakeShroomRushArena(c, sim), true
+      );
+      this.drawBlitSlice(ctx, bg, width, height);
+      this.drawShroomRushDynamic(ctx, sim);
+    } else if (sim.mode === 'HOT_POTATO_SPORE') {
+      const bg = this.getOrBuildCache('HOT_POTATO_PX_V1', sim.world.width, sim.world.height, (c) =>
+        this.bakeHotPotatoArena(c, sim), true
+      );
+      this.drawBlitSlice(ctx, bg, width, height);
+      this.drawHotPotatoDynamic(ctx, sim);
+    } else if (sim.mode === 'LOGO_BATTLE') {
+      const bg = this.getOrBuildCache('LOGO_BATTLE_PX_V1', sim.world.width, sim.world.height, (c) =>
+        this.bakeLogoBattleStudio(c, sim), true
       );
       this.drawBlitSlice(ctx, bg, width, height);
     } else if (sim.mode.startsWith('ONE_NET')) {
@@ -2625,7 +2714,10 @@ export class PixelRenderer {
       sim.mode !== 'ONE_NET_SOLO' &&
       sim.mode !== 'POTATOLIGA_PYARENA' &&
       sim.mode !== 'BRAIN_QUIZ' &&
-      sim.mode !== 'AHLAM_ALASR';
+      sim.mode !== 'AHLAM_ALASR' &&
+      sim.mode !== 'SHROOM_RUSH' &&
+      sim.mode !== 'HOT_POTATO_SPORE' &&
+      sim.mode !== 'LOGO_BATTLE';
     const showHp = sim.world.isVoidWorld || sim.mode === 'AHLAM_ALASR';
 
     for (let i = 0; i < this.visibleScratch.length; i++) {
@@ -2754,6 +2846,11 @@ export class PixelRenderer {
     // Draw exclusive Rocket Ghalaba Goal Explosion shockwave on top of everything!
     if (sim.mode === 'ROCKET_GHALABA' && sim.rocketState?.explosion) {
       drawRocketGoalExplosion(ctx, sim.rocketState.explosion);
+    }
+
+    // Draw Hot Potato fiery carrier overhead bomb & explosion shockwave!
+    if (sim.mode === 'HOT_POTATO_SPORE') {
+      this.drawHotPotatoOverlay(ctx, sim);
     }
 
     for (let i = 0; i < sim.particles.length; i++) {
@@ -2952,11 +3049,9 @@ export class PixelRenderer {
       ctx.translate(Math.round(-this.camera.x), Math.round(-this.camera.y));
 
       if (clip.mode === 'OPEN_WORLD') {
-        const bg = this.getOrBuildCache('OPEN_WORLD_PX_V2', sim.world.width, sim.world.height, (c) =>
-          this.bakeOpenWorld(c, sim)
-        );
-        this.drawBlitSlice(ctx, bg, width, height);
+        this.drawSportsCityChunked(ctx, sim, width, height);
         this.drawOpenWorldScoreboards(ctx, sim, width, height);
+        this.drawSportsCityDynamic(ctx, sim, width, height);
       } else if (clip.mode === 'POTATOLIGA_PYARENA') {
         this.drawPyArenaChunked(ctx, sim, width, height);
         this.drawPyArenaDynamic(ctx, sim, width, height);
@@ -3144,28 +3239,88 @@ export class PixelRenderer {
   }
 
   private bakeLobbyWorld(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    // 1. Lush Pixel Grass Lawn with grass blades & pebbles
+    // 1. Lush Enchanted Mushroom Grass Lawn with soft mossy biome tinting near edges
     for (let x = 0; x < w; x += TILE_SIZE) {
       for (let y = 0; y < h; y += TILE_SIZE) {
         const tx = x / TILE_SIZE;
         const ty = y / TILE_SIZE;
         const checker = ((tx + ty) & 1) === 0;
-        ctx.fillStyle = checker ? '#4d822c' : '#589133';
+        const distFromCore = Math.max(
+          Math.abs(x + 16 - w / 2) - 460,
+          Math.abs(y + 16 - h / 2) - 340
+        );
+        const outerForest = distFromCore > 80;
+        const deepMagic = distFromCore > 240;
+        ctx.fillStyle = deepMagic
+          ? checker
+            ? '#2f5e2c'
+            : '#366832'
+          : outerForest
+            ? checker
+              ? '#3f732d'
+              : '#488134'
+            : checker
+              ? '#4d822c'
+              : '#589133';
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
 
         const r = tileHash(tx, ty, 1);
         if (r > 0.55) {
-          ctx.fillStyle = '#6cae3e';
+          ctx.fillStyle = outerForest ? '#539445' : '#6cae3e';
           ctx.fillRect(x + 6, y + 8, 2, 4);
           ctx.fillRect(x + 8, y + 10, 2, 2);
         }
         if (r < 0.25) {
-          ctx.fillStyle = '#3f6f23';
+          ctx.fillStyle = outerForest ? '#264d24' : '#3f6f23';
           ctx.fillRect(x + 20, y + 20, 4, 2);
           ctx.fillRect(x + 22, y + 18, 2, 2);
         }
+        // Subtle glowing clover / spore specks in the outer Mushroom World
+        if (outerForest && r > 0.88) {
+          ctx.fillStyle = x > w / 2 && y < h / 2 ? '#67e8f9' : x < w / 2 && y > h / 2 ? '#fde047' : '#f472b6';
+          ctx.fillRect(x + 12, y + 14, 3, 3);
+        }
       }
     }
+
+    // 1b. Winding Mossy Cobblestone Trails connecting all 4 Mushroom Biomes to the Central Courtyard
+    const drawSteppingPath = (pts: [number, number][]) => {
+      for (const [px, py] of pts) {
+        ctx.fillStyle = '#090b10';
+        ctx.fillRect(px - 18, py - 14, 36, 28);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(px - 16, py - 12, 32, 24);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(px - 12, py - 9, 14, 8);
+        ctx.fillRect(px + 2, py + 1, 12, 8);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(px - 15, py + 6, 6, 4);
+        ctx.fillRect(px + 10, py - 11, 5, 4);
+      }
+    };
+    // NW trail -> Mushroom Village
+    drawSteppingPath([
+      [710, 620], [640, 560], [565, 500], [490, 440], [415, 385], [340, 340],
+    ]);
+    // NE trail -> Spore Lagoon
+    drawSteppingPath([
+      [1690, 620], [1760, 560], [1835, 500], [1910, 440], [1975, 405],
+    ]);
+    // SW trail -> Golden Fungi Sanctuary & Shroom Rush NPC
+    drawSteppingPath([
+      [710, 1140], [640, 1190], [560, 1235], [480, 1270], [405, 1300],
+    ]);
+    // SE trail -> Forest Clearing & Hot Potato NPC
+    drawSteppingPath([
+      [1690, 1140], [1760, 1190], [1840, 1235], [1920, 1270], [1995, 1300],
+    ]);
+    // North & South grand mossy avenues
+    for (let ny = 120; ny < 540; ny += 52) drawSteppingPath([[1200, ny]]);
+    for (let sy = 1240; sy < 1640; sy += 52) drawSteppingPath([[1200, sy]]);
+
+    // Translate canvas so the entire beloved Royal Courtyard, Monument, Flags & Mini-Pitch sit centered!
+    ctx.save();
+    ctx.translate(400, 320);
 
     // 2. Warm Terracotta / Sandstone Courtyard Plaza (16x16 pixel bricks)
     const plazaX = 352;
@@ -3808,6 +3963,227 @@ export class PixelRenderer {
       drawPixelMushroom(mx, my, mScale, mKind);
     }
 
+    // Restore out of (+400,+320) Royal Courtyard transform to paint the giant outer Mushroom World biomes!
+    ctx.restore();
+
+    // =========================================================================
+    // 6d. EXPANDED ENCHANTED MUSHROOM WORLD («عالم الفطر») — 4 Lush Biomes
+    // =========================================================================
+    const drawMushroomCottage = (cx: number, cy: number, capColor: string, capHi: string, doorCol: string) => {
+      // Soft ground shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillRect(cx - 56, cy + 32, 116, 22);
+      // Cream bulbous mushroom house stalk
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(cx - 34, cy - 8, 68, 52);
+      ctx.fillStyle = '#f5ebd6';
+      ctx.fillRect(cx - 30, cy - 4, 60, 44);
+      ctx.fillStyle = '#dfd0b4';
+      ctx.fillRect(cx + 8, cy - 4, 22, 44);
+      // Arched wooden door with knob
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(cx - 12, cy + 12, 24, 28);
+      ctx.fillStyle = doorCol;
+      ctx.fillRect(cx - 9, cy + 15, 18, 25);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(cx + 4, cy + 26, 4, 4);
+      // Cozy glowing amber windows
+      for (const wx of [cx - 24, cx + 14]) {
+        ctx.fillStyle = '#090b10';
+        ctx.fillRect(wx - 2, cy + 8, 12, 12);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(wx, cy + 10, 8, 8);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(wx + 3, cy + 10, 2, 8);
+        ctx.fillRect(wx, cy + 13, 8, 2);
+      }
+      // Stone chimney
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(cx + 28, cy - 58, 18, 26);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(cx + 31, cy - 55, 12, 20);
+      // Giant domed mushroom roof
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(cx - 58, cy - 28, 116, 26);
+      ctx.fillRect(cx - 50, cy - 44, 100, 18);
+      ctx.fillRect(cx - 34, cy - 56, 68, 14);
+      ctx.fillStyle = capColor;
+      ctx.fillRect(cx - 54, cy - 24, 108, 18);
+      ctx.fillRect(cx - 46, cy - 40, 92, 16);
+      ctx.fillRect(cx - 30, cy - 52, 60, 12);
+      ctx.fillStyle = capHi;
+      ctx.fillRect(cx - 28, cy - 50, 56, 6);
+      // Big fairytale spots
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(cx - 38, cy - 32, 16, 12);
+      ctx.fillRect(cx - 8, cy - 44, 18, 12);
+      ctx.fillRect(cx + 22, cy - 30, 18, 12);
+      ctx.fillRect(cx - 18, cy - 18, 12, 10);
+      // Stepping stone mat
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(cx - 14, cy + 44, 28, 8);
+    };
+
+    const drawBigBiomeMushroom = (mx: number, my: number, ps: number, cap: string, hi: string, shade: string, spot: string) => {
+      const px = (gx: number, gy: number, gw: number, gh: number, col: string) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(Math.round(mx + gx * ps), Math.round(my + gy * ps), gw * ps, gh * ps);
+      };
+      px(-6, 5, 12, 2, 'rgba(0,0,0,0.3)');
+      px(-3, 1, 6, 5, '#090b10');
+      px(-2, 1, 4, 4, '#f5ebd6');
+      px(0, 1, 2, 4, '#d6c3a5');
+      const rows: [number, number][] = [
+        [-6, 3], [-5, 5], [-4, 6], [-3, 7], [-2, 7], [-1, 7], [0, 6], [1, 5],
+      ];
+      for (const [gy, hw] of rows) {
+        px(-hw, gy, hw * 2, 1, '#090b10');
+        if (gy > -6 && gy < 1) {
+          px(-(hw - 1), gy, (hw - 1) * 2, 1, gy === -5 ? hi : gy === 0 ? shade : cap);
+        }
+      }
+      px(-4, -4, 2, 2, spot);
+      px(1, -5, 3, 2, spot);
+      px(-2, -2, 3, 2, spot);
+      px(3, -2, 2, 2, spot);
+    };
+
+    const drawLanternPost = (lx: number, ly: number, glowCol: string) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(lx - 8, ly + 8, 16, 6);
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(lx - 3, ly - 24, 6, 34);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(lx - 1, ly - 22, 2, 30);
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(lx - 7, ly - 30, 14, 12);
+      ctx.fillStyle = glowCol;
+      ctx.fillRect(lx - 5, ly - 28, 10, 8);
+    };
+
+    // BIOME 1 (NW): Enchanted Red Mushroom Village («قرية الفطر الحمراء»)
+    drawMushroomCottage(220, 260, '#dc2626', '#f87171', '#78350f');
+    drawMushroomCottage(460, 210, '#db2777', '#f472b6', '#4c1d95');
+    drawMushroomCottage(190, 560, '#ea580c', '#fb923c', '#7c2d12');
+    drawBigBiomeMushroom(360, 440, 3, '#dc2626', '#f87171', '#991b1b', '#fff');
+    drawBigBiomeMushroom(580, 330, 2, '#9333ea', '#c084fc', '#581c87', '#f5d0fe');
+    drawBigBiomeMushroom(130, 410, 3, '#eab308', '#fef08a', '#a16207', '#fffbeb');
+    drawBigBiomeMushroom(280, 720, 3, '#ec4899', '#f9a8d4', '#9d174d', '#fdf2f8');
+    drawLanternPost(310, 350, '#fde047');
+    drawLanternPost(520, 420, '#fde047');
+    drawLanternPost(260, 620, '#fda4af');
+
+    // BIOME 2 (NE): Glowing Blue Spore Lagoon («بحيرة الفطر المضيئة»)
+    {
+      const lx = 1920;
+      const ly = 210;
+      const lw = 380;
+      const lh = 260;
+      ctx.fillStyle = '#0f3f3a';
+      ctx.fillRect(lx - 18, ly - 16, lw + 36, lh + 32);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(lx - 10, ly - 10, lw + 20, lh + 20);
+      ctx.fillStyle = '#0e7490';
+      ctx.fillRect(lx, ly, lw, lh);
+      ctx.fillStyle = '#06b6d4';
+      ctx.fillRect(lx + 18, ly + 18, lw - 36, lh - 36);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(lx + 46, ly + 42, lw - 92, lh - 84);
+      // Lilypads with pink lotus flowers
+      for (const [px, py] of [[1970, 290], [2180, 260], [2210, 380], [2020, 410], [2110, 315]]) {
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(px - 14, py - 10, 28, 20);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(px - 10, py - 8, 20, 14);
+        ctx.fillStyle = '#f472b6';
+        ctx.fillRect(px - 4, py - 4, 8, 8);
+      }
+      // Wooden fishing pier extending from West edge
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(1840, 318, 98, 44);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(1844, 322, 90, 36);
+      for (let bx = 1850; bx < 1930; bx += 12) {
+        ctx.fillStyle = '#a16207';
+        ctx.fillRect(bx, 324, 8, 32);
+      }
+      // Glowing cyan/violet mushrooms around the pond
+      drawBigBiomeMushroom(1860, 210, 3, '#06b6d4', '#67e8f9', '#155e75', '#ecfeff');
+      drawBigBiomeMushroom(2280, 175, 3, '#6366f1', '#a5b4fc', '#312e81', '#e0e7ff');
+      drawBigBiomeMushroom(2300, 495, 3, '#06b6d4', '#67e8f9', '#155e75', '#ecfeff');
+      drawBigBiomeMushroom(1890, 540, 2, '#9333ea', '#d8b4fe', '#581c87', '#f5d0fe');
+      drawBigBiomeMushroom(2120, 560, 3, '#2dd4bf', '#99f6e4', '#115e59', '#f0fdfa');
+      drawLanternPost(1846, 304, '#67e8f9');
+      drawLanternPost(2290, 320, '#67e8f9');
+    }
+
+    // BIOME 3 (SW): Golden Fungi Sanctuary (around SHROOM_RUSH NPC at 390, 1290)
+    {
+      // Fairy ring carpet glow
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+      drawPixelCircleFill(ctx, 390, 1290, 185, 'rgba(250, 204, 21, 0.14)');
+      drawPixelCircleStroke(ctx, 390, 1290, 176, 3, 'rgba(253, 224, 71, 0.45)');
+      // Fairy ring of mini toadstools around the golden plaza
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2;
+        const rx = 390 + Math.cos(ang) * 165;
+        const ry = 1290 + Math.sin(ang) * 155;
+        if (Math.hypot(rx - 490, ry - 1265) < 48) continue; // Keep entry path open!
+        drawBigBiomeMushroom(rx, ry, 2, i % 2 === 0 ? '#eab308' : '#dc2626', i % 2 === 0 ? '#fef08a' : '#f87171', '#713f12', '#fff');
+      }
+      drawMushroomCottage(180, 1510, '#ca8a04', '#fef08a', '#713f12');
+      drawBigBiomeMushroom(590, 1540, 3, '#eab308', '#fef08a', '#a16207', '#fffbeb');
+      drawBigBiomeMushroom(170, 1080, 3, '#a855f7', '#d8b4fe', '#6b21a8', '#faf5ff');
+      drawLanternPost(265, 1230, '#fde047');
+      drawLanternPost(520, 1365, '#fde047');
+    }
+
+    // BIOME 4 (SE): Fiery Spore Clearing (around HOT_POTATO_SPORE NPC at 2010, 1290)
+    {
+      drawPixelCircleFill(ctx, 2010, 1290, 185, 'rgba(249, 115, 22, 0.14)');
+      drawPixelCircleStroke(ctx, 2010, 1290, 176, 3, 'rgba(251, 146, 60, 0.45)');
+      drawMushroomCottage(2210, 1500, '#dc2626', '#fb923c', '#7c2d12');
+      drawBigBiomeMushroom(1820, 1530, 3, '#ea580c', '#fdba74', '#9a3412', '#ffedd5');
+      drawBigBiomeMushroom(2250, 1080, 3, '#ef4444', '#fca5a5', '#991b1b', '#fef2f2');
+      drawBigBiomeMushroom(2240, 1260, 2, '#f59e0b', '#fde047', '#b45309', '#fffbeb');
+      drawBigBiomeMushroom(1790, 1090, 3, '#ec4899', '#f9a8d4', '#9d174d', '#fdf2f8');
+      drawLanternPost(1890, 1220, '#fb923c');
+      drawLanternPost(2140, 1370, '#fb923c');
+    }
+
+    // North & South Enchanted Mushroom Gardens flanking the grand avenues
+    drawBigBiomeMushroom(860, 150, 3, '#dc2626', '#f87171', '#991b1b', '#fff');
+    drawBigBiomeMushroom(1540, 150, 3, '#a855f7', '#d8b4fe', '#6b21a8', '#faf5ff');
+    drawBigBiomeMushroom(1060, 110, 2, '#eab308', '#fef08a', '#a16207', '#fffbeb');
+    drawBigBiomeMushroom(1340, 110, 2, '#06b6d4', '#67e8f9', '#155e75', '#ecfeff');
+    drawBigBiomeMushroom(860, 1590, 3, '#06b6d4', '#67e8f9', '#155e75', '#ecfeff');
+    drawBigBiomeMushroom(1540, 1590, 3, '#dc2626', '#f87171', '#991b1b', '#fff');
+    drawBigBiomeMushroom(1060, 1610, 2, '#ec4899', '#f9a8d4', '#9d174d', '#fdf2f8');
+    drawBigBiomeMushroom(1340, 1610, 2, '#eab308', '#fef08a', '#a16207', '#fffbeb');
+    drawMushroomCottage(1010, 1530, '#7c3aed', '#c4b5fd', '#312e81');
+    drawMushroomCottage(1390, 1530, '#0d9488', '#5eead4', '#134e4a');
+
+    // Outer Parkour Mushroom Cap Stepping Stones on East & West borders
+    drawBigBiomeMushroom(150, 880, 3, '#dc2626', '#f87171', '#991b1b', '#fff');
+    drawBigBiomeMushroom(2250, 880, 3, '#06b6d4', '#67e8f9', '#155e75', '#ecfeff');
+
+    // Subtle golden elliptical ring connecting all 15 NPCs around the mini-pitch
+    ctx.save();
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.28)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(1200, 886, 345, 226, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Subtle glowing spotlight floor rings under the 3 featured front-arc NPCs
+    drawPixelCircleFill(ctx, 1272, 1107, 32, 'rgba(249, 115, 22, 0.22)');
+    drawPixelCircleStroke(ctx, 1272, 1107, 32, 2, 'rgba(251, 146, 60, 0.65)');
+    drawPixelCircleFill(ctx, 1128, 1107, 34, 'rgba(236, 72, 153, 0.24)');
+    drawPixelCircleStroke(ctx, 1128, 1107, 34, 2, 'rgba(244, 114, 182, 0.72)');
+    drawPixelCircleFill(ctx, 997, 1069, 32, 'rgba(245, 158, 11, 0.22)');
+    drawPixelCircleStroke(ctx, 997, 1069, 32, 2, 'rgba(253, 224, 71, 0.65)');
+
     // 7. Pixel Oak Fence Perimeter with Posts
     ctx.fillStyle = '#49301a';
     ctx.fillRect(16, 16, w - 32, 24);
@@ -3829,6 +4205,39 @@ export class PixelRenderer {
   private drawLobbyMonumentDetails(ctx: CanvasRenderingContext2D): void {
     const tSec = performance.now() * 0.001;
     const flamePulse = Math.floor(tSec * 6) % 2;
+
+    // Gentle shimmering water ripples inside NE Glowing Spore Lagoon
+    ctx.fillStyle = 'rgba(236, 254, 255, 0.35)';
+    for (let i = 0; i < 6; i++) {
+      const rx = 1970 + ((i * 58) % 290);
+      const ry = 250 + ((i * 42) % 180) + Math.round(Math.sin(tSec * 2 + i) * 4);
+      const rw = 16 + Math.round(Math.sin(tSec * 3 + i * 1.7) * 5);
+      ctx.fillRect(rx, ry, rw, 3);
+    }
+
+    // Softly drifting magical Mushroom World spores / fireflies across outer biomes
+    for (let i = 0; i < 18; i++) {
+      const baseAngle = i * 0.35;
+      const sx =
+        i % 2 === 0
+          ? 240 + ((i * 197) % 1920) + Math.sin(tSec * 1.1 + baseAngle) * 18
+          : 120 + ((i * 233) % 2160) + Math.cos(tSec * 0.9 + baseAngle) * 18;
+      const sy = 140 + ((i * 179) % 1480) + Math.sin(tSec * 1.4 + i) * 14;
+      // Skip core courtyard center so text stays razor clean
+      if (sx > 780 && sx < 1620 && sy > 560 && sy < 1200) continue;
+      const pulse = 0.4 + 0.6 * Math.abs(Math.sin(tSec * 2.2 + i * 1.3));
+      ctx.fillStyle =
+        i % 3 === 0
+          ? `rgba(253, 224, 71, ${pulse.toFixed(2)})`
+          : i % 3 === 1
+            ? `rgba(103, 232, 249, ${pulse.toFixed(2)})`
+            : `rgba(249, 168, 212, ${pulse.toFixed(2)})`;
+      ctx.fillRect(Math.round(sx), Math.round(sy), 4, 4);
+    }
+
+    // Translate into the preserved Royal Courtyard Monument coordinates (+400, +320)
+    ctx.save();
+    ctx.translate(400, 320);
 
     // Animated golden torch flames atop the left & right monument columns
     for (const tx of [588, 1012]) {
@@ -3876,6 +4285,7 @@ export class PixelRenderer {
         );
       }
     }
+    ctx.restore();
   }
 
   private drawLobbyNpcs(
@@ -7948,21 +8358,391 @@ export class PixelRenderer {
     drawPixelCircleStroke(ctx, w / 2, h / 2, 140, 2, 'rgba(234, 179, 8, 0.25)');
   }
 
-  private bakeOpenWorld(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
-    for (let x = 0; x < sim.world.width; x += 64) {
-      for (let y = 0; y < sim.world.height; y += 64) {
-        ctx.fillStyle = ((x / 64 + y / 64) & 1) === 0 ? '#38404d' : '#323945';
-        ctx.fillRect(x, y, 64, 64);
+  private bakeLogoBattleStudio(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const w = sim.world.width;
+    const h = sim.world.height;
+    ctx.fillStyle = '#181024';
+    ctx.fillRect(0, 0, w, h);
+    // Cozy pastel checkered art gallery floor
+    for (let x = 48; x < w - 48; x += 48) {
+      for (let y = 48; y < h - 48; y += 48) {
+        const even = ((Math.floor(x / 48) + Math.floor(y / 48)) & 1) === 0;
+        ctx.fillStyle = even ? '#261a38' : '#201530';
+        ctx.fillRect(x, y, 48, 48);
+      }
+    }
+    // Paint splatters decorating the studio corners
+    const splats = [
+      { x: 120, y: 120, c: 'rgba(236,72,153,0.28)', r: 26 },
+      { x: w - 140, y: 130, c: 'rgba(56,189,248,0.26)', r: 30 },
+      { x: 160, y: h - 130, c: 'rgba(250,204,21,0.24)', r: 24 },
+      { x: w - 150, y: h - 120, c: 'rgba(34,197,94,0.24)', r: 28 },
+    ];
+    for (const sp of splats) {
+      drawPixelCircleFill(ctx, sp.x, sp.y, sp.r, sp.c);
+    }
+    ctx.strokeStyle = '#ec4899';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(48, 48, w - 96, h - 96);
+    drawPixelCircleStroke(ctx, w / 2, h / 2, 130, 2, 'rgba(236, 72, 153, 0.3)');
+  }
+
+  private drawSportsCityChunked(
+    ctx: CanvasRenderingContext2D,
+    sim: GameSimulation,
+    viewW: number,
+    viewH: number
+  ): void {
+    const CHUNK_W = 640;
+    const CHUNK_H = 480;
+    const versionKey = `SPORTS_CITY_V1_${FONTS_READY_VERSION}`;
+    if (this.sportsCityChunkVersion !== versionKey) {
+      for (const c of this.sportsCityChunks.values()) this.releaseCanvas(c);
+      this.sportsCityChunks.clear();
+      this.sportsCityChunkVersion = versionKey;
+    }
+
+    const cols = Math.ceil(sim.world.width / CHUNK_W);
+    const rows = Math.ceil(sim.world.height / CHUNK_H);
+    const cMin = Math.max(0, Math.floor((this.camera.x - 40) / CHUNK_W));
+    const cMax = Math.min(cols - 1, Math.floor((this.camera.x + viewW + 40) / CHUNK_W));
+    const rMin = Math.max(0, Math.floor((this.camera.y - 40) / CHUNK_H));
+    const rMax = Math.min(rows - 1, Math.floor((this.camera.y + viewH + 40) / CHUNK_H));
+
+    for (let ry = rMin; ry <= rMax; ry++) {
+      for (let cx = cMin; cx <= cMax; cx++) {
+        const key = `${cx}_${ry}`;
+        let chunk = this.sportsCityChunks.get(key);
+        if (chunk) {
+          this.sportsCityChunks.delete(key);
+          this.sportsCityChunks.set(key, chunk);
+        } else {
+          const cw = Math.min(CHUNK_W, sim.world.width - cx * CHUNK_W);
+          const ch = Math.min(CHUNK_H, sim.world.height - ry * CHUNK_H);
+          chunk = document.createElement('canvas');
+          chunk.width = cw;
+          chunk.height = ch;
+          const offCtx = chunk.getContext('2d', { alpha: false });
+          if (offCtx) {
+            offCtx.imageSmoothingEnabled = false;
+            offCtx.save();
+            offCtx.translate(-cx * CHUNK_W, -ry * CHUNK_H);
+            this.bakeSportsCityRegion(offCtx, sim, cx * CHUNK_W, ry * CHUNK_H, cw, ch);
+            offCtx.restore();
+          }
+          this.sportsCityChunks.set(key, chunk);
+          // Cap to 18 chunks for smooth low-RAM mobile GPU performance
+          if (this.sportsCityChunks.size > 18) {
+            const oldestKey = this.sportsCityChunks.keys().next().value;
+            if (oldestKey !== undefined) {
+              const old = this.sportsCityChunks.get(oldestKey);
+              if (old) this.releaseCanvas(old);
+              this.sportsCityChunks.delete(oldestKey);
+            }
+          }
+        }
+        ctx.drawImage(chunk, cx * CHUNK_W, ry * CHUNK_H);
+      }
+    }
+  }
+
+  private bakeSportsCityRegion(
+    ctx: CanvasRenderingContext2D,
+    sim: GameSimulation,
+    ox: number,
+    oy: number,
+    rw: number,
+    rh: number
+  ): void {
+    const w = sim.world.width;
+    const h = sim.world.height;
+
+    // 1. Lush city park lawn base with subtle checkerboard tiles
+    ctx.fillStyle = '#3b6e35';
+    ctx.fillRect(ox, oy, rw, rh);
+    const startX = Math.floor(ox / 64) * 64;
+    const startY = Math.floor(oy / 64) * 64;
+    for (let x = startX; x < ox + rw; x += 64) {
+      for (let y = startY; y < oy + rh; y += 64) {
+        if (((x / 64 + y / 64) & 1) === 0) {
+          ctx.fillStyle = '#41783a';
+          ctx.fillRect(x, y, 64, 64);
+        }
+        if (((x * 13 + y * 7) & 31) === 0) {
+          ctx.fillStyle = '#4c8c44';
+          ctx.fillRect(x + 12, y + 18, 8, 6);
+          ctx.fillRect(x + 42, y + 40, 6, 4);
+        }
       }
     }
 
-    for (const st of sim.stadiums) {
-      ctx.fillStyle = '#472f19';
-      ctx.fillRect(st.x - 16, st.y - 16, st.width + 32, st.height + 32);
-      ctx.fillStyle = '#734f2c';
-      ctx.fillRect(st.x - 12, st.y - 12, st.width + 24, st.height + 24);
-      this.drawPitchTurfAndLines(ctx, st.x, st.y, st.width, st.height, 120, true);
+    // 2. Paved City Boulevards, Sidewalks, Center Dashes & Zebra Crosswalks
+    const drawHRoad = (ry: number, rhRoad: number) => {
+      if (ry + rhRoad + 22 < oy || ry - 22 > oy + rh) return;
+      ctx.fillStyle = '#cbd5e1'; // sidewalks
+      ctx.fillRect(0, ry - 18, w, rhRoad + 36);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(0, ry - 18, w, 4);
+      ctx.fillRect(0, ry + rhRoad + 14, w, 4);
+      ctx.fillStyle = '#334155'; // asphalt
+      ctx.fillRect(0, ry, w, rhRoad);
+      ctx.fillStyle = '#facc15'; // dashed centerline
+      for (let dx = 20; dx < w; dx += 64) {
+        ctx.fillRect(dx, ry + rhRoad / 2 - 3, 34, 6);
+      }
+    };
+    const drawVRoad = (rx: number, rwRoad: number) => {
+      if (rx + rwRoad + 22 < ox || rx - 22 > ox + rw) return;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(rx - 18, 0, rwRoad + 36, h);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(rx, 0, rwRoad, h);
+      ctx.fillStyle = '#facc15';
+      for (let dy = 20; dy < h; dy += 64) {
+        ctx.fillRect(rx + rwRoad / 2 - 3, dy, 6, 34);
+      }
+    };
+
+    const hRoads: [number, number][] = [
+      [540, 120],
+      [1350, 130],
+      [2190, 120],
+    ];
+    const vRoads: [number, number][] = [
+      [640, 120],
+      [1860, 120],
+      [3080, 120],
+    ];
+    for (const [ry, rhRoad] of hRoads) drawHRoad(ry, rhRoad);
+    for (const [rx, rwRoad] of vRoads) drawVRoad(rx, rwRoad);
+
+    // Clean intersections with zebra crosswalk stripes
+    for (const [ry, rhRoad] of hRoads) {
+      for (const [rx, rwRoad] of vRoads) {
+        if (rx + rwRoad + 30 < ox || rx - 30 > ox + rw || ry + rhRoad + 30 < oy || ry - 30 > oy + rh) continue;
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(rx, ry, rwRoad, rhRoad);
+        ctx.fillStyle = '#f8fafc';
+        for (let i = 10; i < rwRoad - 10; i += 18) {
+          ctx.fillRect(rx + i, ry - 14, 10, 12);
+          ctx.fillRect(rx + i, ry + rhRoad + 2, 10, 12);
+        }
+        for (let i = 10; i < rhRoad - 10; i += 18) {
+          ctx.fillRect(rx - 14, ry + i, 12, 10);
+          ctx.fillRect(rx + rwRoad + 2, ry + i, 12, 10);
+        }
+      }
     }
+
+    // 3. Central Spawn Plaza stone courtyard at (1920, 1415)
+    if (1920 + 210 >= ox && 1920 - 210 <= ox + rw && 1415 + 160 >= oy && 1415 - 160 <= oy + rh) {
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(1776, 1280, 288, 270);
+      ctx.fillStyle = '#d6d3d1';
+      ctx.fillRect(1784, 1288, 272, 254);
+      ctx.fillStyle = '#e7e5e4';
+      ctx.fillRect(1796, 1300, 248, 230);
+    }
+
+    // 4. All 9 Varied Football Pitches (grass, street, hara, walled)
+    for (const cp of CITY_PITCHES) {
+      if (cp.x + cp.width + 80 < ox || cp.x - 80 > ox + rw || cp.y + cp.height + 90 < oy || cp.y - 90 > oy + rh) {
+        continue;
+      }
+      // Concrete/wooden apron border
+      ctx.fillStyle = cp.surface === 'street' ? '#1e293b' : cp.surface === 'hara' ? '#92400e' : '#0f172a';
+      ctx.fillRect(cp.x - 16, cp.y - 16, cp.width + 32, cp.height + 32);
+
+      if (cp.surface === 'grass') {
+        this.drawPitchTurfAndLines(ctx, cp.x, cp.y, cp.width, cp.height, cp.goalH, true);
+      } else if (cp.surface === 'street') {
+        // Street asphalt court with chalk-yellow markings & concrete curb
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(cp.x, cp.y, cp.width, cp.height);
+        for (let sx = cp.x; sx < cp.x + cp.width; sx += 48) {
+          ctx.fillStyle = ((sx - cp.x) / 48) % 2 === 0 ? '#3f4b5e' : '#334155';
+          ctx.fillRect(sx, cp.y, 48, cp.height);
+        }
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(cp.x + 2, cp.y + 2, cp.width - 4, cp.height - 4);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(cp.x + cp.width / 2 - 2, cp.y, 4, cp.height);
+        drawPixelCircleStroke(ctx, cp.x + cp.width / 2, cp.y + cp.height / 2, Math.min(48, cp.height * 0.2), 2, '#facc15');
+        // Penalty boxes
+        const boxW = Math.min(72, cp.width * 0.16);
+        const boxH = Math.min(150, cp.height * 0.56);
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cp.x, cp.y + (cp.height - boxH) / 2, boxW, boxH);
+        ctx.strokeRect(cp.x + cp.width - boxW, cp.y + (cp.height - boxH) / 2, boxW, boxH);
+        // Street goal frames
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(cp.x - 14, cp.y + (cp.height - cp.goalH) / 2, 14, cp.goalH);
+        ctx.fillRect(cp.x + cp.width, cp.y + (cp.height - cp.goalH) / 2, 14, cp.goalH);
+      } else if (cp.surface === 'hara') {
+        // Warm sandy dusty neighborhood pitch with chalk lines
+        ctx.fillStyle = '#d4a373';
+        ctx.fillRect(cp.x, cp.y, cp.width, cp.height);
+        for (let sx = cp.x; sx < cp.x + cp.width; sx += 32) {
+          for (let sy = cp.y; sy < cp.y + cp.height; sy += 32) {
+            if (((sx * 7 + sy * 13) & 15) === 0) {
+              ctx.fillStyle = '#c58f59';
+              ctx.fillRect(sx + 6, sy + 10, 12, 8);
+            }
+          }
+        }
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cp.x + 2, cp.y + 2, cp.width - 4, cp.height - 4);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(cp.x + cp.width / 2 - 2, cp.y, 4, cp.height);
+        drawPixelCircleStroke(ctx, cp.x + cp.width / 2, cp.y + cp.height / 2, Math.min(44, cp.height * 0.2), 2, '#fef3c7');
+        // Classic tire / metal Hara goalposts
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(cp.x - 12, cp.y + (cp.height - cp.goalH) / 2, 12, 12);
+        ctx.fillRect(cp.x - 12, cp.y + (cp.height + cp.goalH) / 2 - 12, 12, 12);
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(cp.x + cp.width, cp.y + (cp.height - cp.goalH) / 2, 12, 12);
+        ctx.fillRect(cp.x + cp.width, cp.y + (cp.height + cp.goalH) / 2 - 12, 12, 12);
+      } else {
+        // Walled indoor futsal blue/teal court
+        for (let sx = cp.x; sx < cp.x + cp.width; sx += 40) {
+          const idx = Math.floor((sx - cp.x) / 40);
+          ctx.fillStyle = idx % 2 === 0 ? '#0284c7' : '#0369a1';
+          ctx.fillRect(sx, cp.y, Math.min(40, cp.x + cp.width - sx), cp.height);
+        }
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(cp.x + 2, cp.y + 2, cp.width - 4, cp.height - 4);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(cp.x + cp.width / 2 - 2, cp.y, 4, cp.height);
+        drawPixelCircleStroke(ctx, cp.x + cp.width / 2, cp.y + cp.height / 2, Math.min(42, cp.height * 0.2), 2, '#f8fafc');
+        // Goal boxes
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(cp.x - 14, cp.y + (cp.height - cp.goalH) / 2, 14, cp.goalH);
+        ctx.fillRect(cp.x + cp.width, cp.y + (cp.height - cp.goalH) / 2, 14, cp.goalH);
+      }
+
+      // Draw sturdy walled cage perimeter with entry gates
+      if (cp.walled) {
+        const t = 10;
+        const gateW = 76;
+        const sideW = Math.max(24, (cp.width - gateW) / 2);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(cp.x - t, cp.y - t, sideW + t, t);
+        ctx.fillRect(cp.x + sideW + gateW, cp.y - t, sideW + t, t);
+        ctx.fillRect(cp.x - t, cp.y + cp.height, sideW + t, t);
+        ctx.fillRect(cp.x + sideW + gateW, cp.y + cp.height, sideW + t, t);
+        // Orange top trim accent on walls
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(cp.x - t, cp.y - t, sideW + t, 3);
+        ctx.fillRect(cp.x + sideW + gateW, cp.y - t, sideW + t, 3);
+        ctx.fillRect(cp.x - t, cp.y + cp.height + t - 3, sideW + t, 3);
+        ctx.fillRect(cp.x + sideW + gateW, cp.y + cp.height + t - 3, sideW + t, 3);
+      }
+    }
+
+    // 5. All 8 Interactive City Buildings (shops, bank, tower, sports centers, souq)
+    for (const b of CITY_BUILDINGS) {
+      if (b.x + b.w + 40 < ox || b.x - 40 > ox + rw || b.y + b.h + 40 < oy || b.y - 40 > oy + rh) continue;
+      // Drop shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillRect(b.x + 12, b.y + 14, b.w, b.h);
+      // Outer dark frame
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
+      // Roof deck
+      ctx.fillStyle = b.roofColor;
+      ctx.fillRect(b.x, b.y, b.w, b.h - 54);
+      // Roof skylight/AC details for rich city look
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(b.x + 18, b.y + 16, b.w - 36, 18);
+      if (b.kind === 'tower') {
+        // Glass skyscraper stepped roof deck + helipad H
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(b.x + 30, b.y + 26, b.w - 60, b.h - 110);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(b.x + 30, b.y + 26, b.w - 60, b.h - 110);
+        ctx.fillStyle = '#facc15';
+        ctx.font = '700 32px "Unbounded", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('H', b.x + b.w / 2, b.y + (b.h - 54) / 2);
+      } else {
+        ctx.fillStyle = 'rgba(15,23,42,0.35)';
+        ctx.fillRect(b.x + b.w - 76, b.y + 48, 48, 34);
+        ctx.fillRect(b.x + 28, b.y + 48, 48, 34);
+      }
+      // Front storefront wall
+      ctx.fillStyle = b.wallColor;
+      ctx.fillRect(b.x, b.y + b.h - 54, b.w, 54);
+      // Striped shop awning
+      for (let ax = b.x; ax < b.x + b.w; ax += 28) {
+        ctx.fillStyle = Math.floor((ax - b.x) / 28) % 2 === 0 ? b.awningColor : '#ffffff';
+        ctx.fillRect(ax, b.y + b.h - 56, Math.min(28, b.x + b.w - ax), 14);
+      }
+      // Storefront windows & door
+      const doorX = b.x + b.w / 2 - 22;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(doorX, b.y + b.h - 36, 44, 36);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(doorX + 4, b.y + b.h - 32, 16, 28);
+      ctx.fillRect(doorX + 24, b.y + b.h - 32, 16, 28);
+      if (b.w >= 260) {
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillRect(b.x + 22, b.y + b.h - 34, 62, 22);
+        ctx.fillRect(b.x + b.w - 84, b.y + b.h - 34, 62, 22);
+      }
+      // Crisp Arabic storefront sign banner
+      const signW = Math.min(b.w - 24, 290);
+      const signX = b.x + (b.w - signW) / 2;
+      const signY = b.y + b.h - 86;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(signX - 3, signY - 3, signW + 6, 30);
+      ctx.fillStyle = b.signColor;
+      ctx.fillRect(signX, signY, signW, 24);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 12px "Unbounded", "Thmanyah Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.nameAr, b.x + b.w / 2, signY + 12);
+    }
+
+    // 6. Parked City Cars along boulevards
+    for (const car of CITY_CARS) {
+      if (car.x + car.w + 20 < ox || car.x - 20 > ox + rw || car.y + car.h + 20 < oy || car.y - 20 > oy + rh) continue;
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillRect(car.x + 4, car.y + 5, car.w, car.h);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(car.x - 2, car.y - 2, car.w + 4, car.h + 4);
+      ctx.fillStyle = car.color;
+      ctx.fillRect(car.x, car.y, car.w, car.h);
+      ctx.fillStyle = '#bae6fd';
+      if (car.horizontal) {
+        ctx.fillRect(car.x + 14, car.y + 5, car.w - 28, car.h - 10);
+      } else {
+        ctx.fillRect(car.x + 5, car.y + 14, car.w - 10, car.h - 28);
+      }
+    }
+
+    // 7. Decorative City Trees
+    for (const tr of CITY_TREES) {
+      if (tr.x + 45 < ox || tr.x - 45 > ox + rw || tr.y + 45 < oy || tr.y - 45 > oy + rh) continue;
+      const r = Math.round(24 * tr.size);
+      drawPixelCircleFill(ctx, tr.x + 5, tr.y + 8, r, 'rgba(0,0,0,0.26)');
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(tr.x - 5, tr.y, 10, r - 2);
+      drawPixelCircleFill(ctx, tr.x, tr.y - 8, r, '#166534');
+      drawPixelCircleFill(ctx, tr.x - 4, tr.y - 12, Math.round(r * 0.72), '#22c55e');
+      drawPixelCircleFill(ctx, tr.x - 8, tr.y - 15, Math.round(r * 0.35), '#4ade80');
+    }
+
+    // Outer boundary curb
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
   }
 
   private drawOpenWorldScoreboards(
@@ -7971,34 +8751,129 @@ export class PixelRenderer {
     viewW: number,
     viewH: number
   ): void {
+    const pulse = (Math.floor(performance.now() / 360) & 1) === 0;
     for (const st of sim.stadiums) {
       if (
-        st.x + st.width < this.camera.x - 40 ||
-        st.x > this.camera.x + viewW + 40 ||
-        st.y + st.height < this.camera.y - 40 ||
-        st.y > this.camera.y + viewH + 40
+        st.x + st.width + 80 < this.camera.x ||
+        st.x - 80 > this.camera.x + viewW ||
+        st.y + st.height + 80 < this.camera.y ||
+        st.y - 110 > this.camera.y + viewH
       ) {
         continue;
       }
       if (st.index === sim.activeStadiumIndex) {
         ctx.strokeStyle = '#f59e0b';
         ctx.lineWidth = 4;
-        ctx.strokeRect(st.x - 14, st.y - 14, st.width + 28, st.height + 28);
+        ctx.strokeRect(st.x - 16, st.y - 16, st.width + 32, st.height + 32);
       }
-      ctx.font = '700 12px "Unbounded", "Thmanyah Sans", sans-serif';
+
+      // Draw Red & Blue Team Selection Pads outside each pitch
+      const cp = CITY_PITCHES[st.index];
+      if (cp) {
+        const pads: { r: typeof cp.redPad; bg: string; activeBg: string; label: string; team: 'red' | 'blue' }[] = [
+          { r: cp.redPad, bg: '#991b1b', activeBg: '#ef4444', label: 'أحمر', team: 'red' },
+          { r: cp.bluePad, bg: '#1e3a8a', activeBg: '#3b82f6', label: 'أزرق', team: 'blue' },
+        ];
+        for (const pad of pads) {
+          ctx.fillStyle = '#090b10';
+          ctx.fillRect(pad.r.x - 3, pad.r.y - 3, pad.r.w + 6, pad.r.h + 6);
+          ctx.fillStyle = pulse ? pad.activeBg : pad.bg;
+          ctx.fillRect(pad.r.x, pad.r.y, pad.r.w, pad.r.h);
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(pad.r.x + 2, pad.r.y + 2, pad.r.w - 4, pad.r.h - 4);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pad.label, pad.r.x + pad.r.w / 2, pad.r.y + pad.r.h / 2);
+        }
+      }
+
+      const title = `${st.nameAr || `#${st.index + 1}`} · ${st.formatLabel || ''}  |  ${st.redScore} - ${st.blueScore}`;
+      ctx.font = '700 11px "Unbounded", "Thmanyah Sans", sans-serif';
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = '#090b10';
-      ctx.fillText(
-        `STADIUM #${st.index + 1}   RED ${st.redScore} - ${st.blueScore} BLUE`,
-        st.x + st.width / 2 + 2,
-        st.y - 22
-      );
+      ctx.fillText(title, st.x + st.width / 2 + 1, st.y - 74);
       ctx.fillStyle = '#fde047';
-      ctx.fillText(
-        `STADIUM #${st.index + 1}   RED ${st.redScore} - ${st.blueScore} BLUE`,
-        st.x + st.width / 2,
-        st.y - 24
-      );
+      ctx.fillText(title, st.x + st.width / 2, st.y - 75);
+    }
+  }
+
+  private drawSportsCityDynamic(
+    ctx: CanvasRenderingContext2D,
+    sim: GameSimulation,
+    viewW: number,
+    viewH: number
+  ): void {
+    const human = sim.getHuman();
+    const t = performance.now() * 0.001;
+
+    // Animated Central Plaza Fountain at (1920, 1295)
+    if (1920 + 60 >= this.camera.x && 1920 - 60 <= this.camera.x + viewW && 1295 + 60 >= this.camera.y && 1295 - 60 <= this.camera.y + viewH) {
+      drawPixelCircleFill(ctx, 1920, 1295, 34, '#334155');
+      drawPixelCircleFill(ctx, 1920, 1295, 28, '#0284c7');
+      drawPixelCircleStroke(ctx, 1920, 1295, 10 + ((t * 14) % 16), 2, 'rgba(224,242,254,0.85)');
+      drawPixelCircleFill(ctx, 1920, 1295, 6, '#e0f2fe');
+    }
+
+    // Talkable City NPCs with crisp pixel sprites, hats, name badges & [E] talk prompt
+    for (const cn of CITY_NPCS) {
+      if (
+        cn.x + 80 < this.camera.x ||
+        cn.x - 80 > this.camera.x + viewW ||
+        cn.y + 80 < this.camera.y ||
+        cn.y - 90 > this.camera.y + viewH
+      ) {
+        continue;
+      }
+      const near = Boolean(human && Math.hypot(human.x - cn.x, human.y - cn.y) < 88);
+      // Drop shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.fillRect(Math.round(cn.x - 12), Math.round(cn.y + 12), 24, 7);
+      // Body & head (pixel art style)
+      const px = Math.round(cn.x);
+      const py = Math.round(cn.y);
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(px - 11, py - 14, 22, 28);
+      ctx.fillStyle = cn.color;
+      ctx.fillRect(px - 9, py - 2, 18, 14);
+      ctx.fillStyle = cn.skinColor;
+      ctx.fillRect(px - 8, py - 12, 16, 12);
+      // Hat
+      ctx.fillStyle = cn.hatColor;
+      ctx.fillRect(px - 10, py - 16, 20, 6);
+      // Eyes
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(px - 5, py - 7, 3, 3);
+      ctx.fillRect(px + 2, py - 7, 3, 3);
+
+      // Overhead name badge
+      ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
+      const label = `${cn.nameAr} · ${cn.roleAr}`;
+      const lw = Math.min(200, ctx.measureText(label).width + 14);
+      ctx.fillStyle = 'rgba(9,11,16,0.9)';
+      ctx.fillRect(px - lw / 2, py - 42, lw, 19);
+      ctx.strokeStyle = near ? '#facc15' : cn.color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px - lw / 2, py - 42, lw, 19);
+      ctx.fillStyle = near ? '#fde047' : '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, px, py - 32.5);
+
+      if (near) {
+        const bounce = Math.sin(t * 6) * 2;
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(px - 34, py + 18 + bounce, 68, 17);
+        ctx.strokeStyle = '#090b10';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px - 34, py + 18 + bounce, 68, 17);
+        ctx.fillStyle = '#090b10';
+        ctx.font = '700 10px "Unbounded", "Thmanyah Sans", sans-serif';
+        ctx.fillText('[E] تكلّم', px, py + 26.5 + bounce);
+      }
     }
   }
 
@@ -8345,6 +9220,215 @@ export class PixelRenderer {
       ctx.strokeRect(r.x, r.y, r.w, r.h);
     }
   }
+
+  private bakeShroomRushArena(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const w = sim.world.width;
+    const h = sim.world.height;
+    for (let x = 0; x < w; x += TILE_SIZE) {
+      for (let y = 0; y < h; y += TILE_SIZE) {
+        const tx = x / TILE_SIZE;
+        const ty = y / TILE_SIZE;
+        const alt = ((tx + ty) & 1) === 0;
+        ctx.fillStyle = alt ? '#2d5a34' : '#356a3c';
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        if (tileHash(tx, ty, 7) > 0.78) {
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(x + 12, y + 14, 3, 3);
+        }
+      }
+    }
+    drawPixelCircleStroke(ctx, w / 2, h / 2, 130, 4, 'rgba(253, 224, 71, 0.35)');
+    ctx.fillStyle = '#3f220f';
+    ctx.fillRect(0, 0, w, 24);
+    ctx.fillRect(0, h - 24, w, 24);
+    ctx.fillRect(0, 0, 24, h);
+    ctx.fillRect(w - 24, 0, 24, h);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(8, 8, w - 16, 12);
+    ctx.fillRect(8, h - 20, w - 16, 12);
+    ctx.fillRect(8, 8, 12, h - 16);
+    ctx.fillRect(w - 20, 8, 12, h - 16);
+
+    for (const r of sim.world.solidRects || []) {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(r.x + 4, r.y + 8, r.w, r.h);
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(r.x + 4, r.y + 4, r.w - 8, r.h - 8);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(r.x + 12, r.y + 14, 12, 10);
+      ctx.fillRect(r.x + r.w - 24, r.y + r.h - 24, 10, 10);
+    }
+  }
+
+  private drawShroomRushDynamic(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const items = sim.shroomRushState?.items;
+    if (!items) return;
+    const tSec = performance.now() * 0.001;
+    for (const it of items) {
+      const bob = Math.round(Math.sin(tSec * 4 + it.bobPhase) * 3);
+      const x = Math.round(it.x);
+      const y = Math.round(it.y) + bob;
+      const cap =
+        it.kind === 'gold'
+          ? '#facc15'
+          : it.kind === 'blue'
+            ? '#38bdf8'
+            : it.kind === 'poison'
+              ? '#a855f7'
+              : '#ef4444';
+      const spot =
+        it.kind === 'poison' ? '#e9d5ff' : it.kind === 'gold' ? '#fffbeb' : '#ffffff';
+
+      // Soft ground glow aura
+      ctx.fillStyle =
+        it.kind === 'gold'
+          ? 'rgba(250, 204, 21, 0.28)'
+          : it.kind === 'blue'
+            ? 'rgba(56, 189, 248, 0.24)'
+            : it.kind === 'poison'
+              ? 'rgba(168, 85, 247, 0.24)'
+              : 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.arc(x, Math.round(it.y) + 8, it.kind === 'gold' ? 17 : 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stalk
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(x - 6, y + 1, 12, 10);
+      ctx.fillStyle = '#f5ebd6';
+      ctx.fillRect(x - 4, y + 1, 8, 8);
+      // Cap
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(x - 12, y - 9, 24, 12);
+      ctx.fillRect(x - 9, y - 13, 18, 5);
+      ctx.fillStyle = cap;
+      ctx.fillRect(x - 10, y - 7, 20, 8);
+      ctx.fillRect(x - 7, y - 11, 14, 5);
+      // Spots
+      ctx.fillStyle = spot;
+      ctx.fillRect(x - 6, y - 7, 4, 4);
+      ctx.fillRect(x + 3, y - 6, 4, 3);
+      if (it.kind === 'gold') {
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(x - 1, y - 17, 2, 3);
+      }
+    }
+  }
+
+  private bakeHotPotatoArena(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const w = sim.world.width;
+    const h = sim.world.height;
+    for (let x = 0; x < w; x += TILE_SIZE) {
+      for (let y = 0; y < h; y += TILE_SIZE) {
+        const alt = (((x / TILE_SIZE) + (y / TILE_SIZE)) & 1) === 0;
+        ctx.fillStyle = alt ? '#7c3f23' : '#6f381f';
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        ctx.fillStyle = 'rgba(255,237,213,0.06)';
+        ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, 2);
+      }
+    }
+    drawPixelCircleStroke(ctx, w / 2, h / 2, 180, 4, 'rgba(251, 146, 60, 0.35)');
+    ctx.fillStyle = '#2a120a';
+    ctx.fillRect(0, 0, w, 24);
+    ctx.fillRect(0, h - 24, w, 24);
+    ctx.fillRect(0, 0, 24, h);
+    ctx.fillRect(w - 24, 0, 24, h);
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(6, 6, w - 12, 10);
+    ctx.fillRect(6, h - 16, w - 12, 10);
+    ctx.fillRect(6, 6, 10, h - 12);
+    ctx.fillRect(w - 16, 6, 10, h - 12);
+
+    for (const r of sim.world.solidRects || []) {
+      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      ctx.fillRect(r.x + 5, r.y + 7, r.w, r.h);
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+      ctx.fillStyle = '#4a2511';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(r.x + 4, r.y + 4, r.w - 8, r.h - 10);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(r.x + 8, r.y + 8, 8, 6);
+    }
+  }
+
+  private drawHotPotatoDynamic(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const st = sim.hotPotatoState;
+    if (!st || !st.carrierId) return;
+    const carrier = sim.players.find((p) => p.id === st.carrierId && p.alive);
+    if (!carrier) return;
+    const urgency = 1 - Math.max(0, Math.min(1, st.fuseLeft / Math.max(1, st.fuseMax)));
+    const pulse = 0.55 + Math.abs(Math.sin(performance.now() * (0.006 + urgency * 0.018))) * 0.45;
+    ctx.save();
+    ctx.strokeStyle = `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(Math.round(carrier.x), Math.round(carrier.y), 28 + urgency * 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(249, 115, 22, ${(0.18 * pulse).toFixed(2)})`;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  private drawHotPotatoOverlay(ctx: CanvasRenderingContext2D, sim: GameSimulation): void {
+    const st = sim.hotPotatoState;
+    if (!st) return;
+    if (st.carrierId) {
+      const carrier = sim.players.find((p) => p.id === st.carrierId && p.alive);
+      if (carrier) {
+        const bx = Math.round(carrier.x);
+        const by = Math.round(carrier.y) - 42 + Math.round(Math.sin(performance.now() * 0.012) * 3);
+        ctx.fillStyle = '#090b10';
+        ctx.fillRect(bx - 12, by - 9, 24, 18);
+        ctx.fillStyle = st.fuseLeft < 3 ? '#ef4444' : '#d97706';
+        ctx.fillRect(bx - 10, by - 7, 20, 14);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(bx - 2, by - 14, 4, 6);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(bx - 1, by - 12, 2, 3);
+        ctx.font = '800 12px "Unbounded", "Thmanyah Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(Math.ceil(st.fuseLeft).toString(), bx, by + 4);
+      }
+    }
+    if (st.explosion) {
+      const prog = 1 - st.explosion.timer / Math.max(0.01, st.explosion.maxTimer);
+      const rad = 28 + prog * 180;
+      const alpha = Math.max(0, 1 - prog);
+      ctx.save();
+      ctx.strokeStyle = `rgba(250, 204, 21, ${alpha.toFixed(2)})`;
+      ctx.lineWidth = Math.max(2, 18 * alpha);
+      ctx.beginPath();
+      ctx.arc(Math.round(st.explosion.x), Math.round(st.explosion.y), rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(239, 68, 68, ${(alpha * 0.45).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(Math.round(st.explosion.x), Math.round(st.explosion.y), rad * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
+function drawPixelCircleFill(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  color: string
+): void {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(Math.round(cx), Math.round(cy), radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Draw a stepped pixel-art circle outline on a P=2 grid */

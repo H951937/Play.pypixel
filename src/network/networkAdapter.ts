@@ -9,6 +9,7 @@ import type {
   GameModeId,
   InputState,
   LobbyNpc,
+  LogoVoteRating,
   PlayerProfile,
   PyArenaControlAction,
   PyRefKitColorId,
@@ -88,6 +89,8 @@ export interface NetworkAdapter {
   togglePyArenaCommentary(): void;
   stopPyArenaCommentary(): void;
   submitQuizAnswer(choiceIndex: number): void;
+  submitLogoDrawing(grid: string, ready?: boolean): void;
+  submitLogoVote(targetId: string, rating: LogoVoteRating): void;
   updateProfile(profile: PlayerProfile): void;
   destroy(): void;
 }
@@ -372,6 +375,7 @@ export class WebSocketNetworkAdapter implements NetworkAdapter {
       else if (ev === 'squeak') soundEngine.squeak();
       else if (ev === 'frost') soundEngine.frost();
       else if (ev === 'boostPad') soundEngine.boostPad();
+      else if (ev === 'potatoBoom') soundEngine.potatoBoom();
     }
   }
 
@@ -645,6 +649,16 @@ export class WebSocketNetworkAdapter implements NetworkAdapter {
   public submitQuizAnswer(choiceIndex: number): void {
     if (this.simulation.mode !== 'BRAIN_QUIZ') return;
     this.sendJson({ type: 'quiz_answer', choiceIndex });
+  }
+
+  public submitLogoDrawing(grid: string, ready = false): void {
+    if (this.simulation.mode !== 'LOGO_BATTLE') return;
+    this.sendJson({ type: 'logo_submit', grid, ready });
+  }
+
+  public submitLogoVote(targetId: string, rating: LogoVoteRating): void {
+    if (this.simulation.mode !== 'LOGO_BATTLE') return;
+    this.sendJson({ type: 'logo_vote', targetId, rating });
   }
 
   public updateProfile(profile: PlayerProfile): void {

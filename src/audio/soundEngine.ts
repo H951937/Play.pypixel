@@ -341,6 +341,12 @@ class SoundEngine {
     this.playTone(210, 175, 0.15, 'sawtooth', 0.11, 0);
     this.playTone(165, 115, 0.22, 'square', 0.1, 0.12);
   }
+
+  public potatoBoom(): void {
+    this.playTone(150, 34, 0.42, 'sawtooth', 0.28, 0);
+    this.playTone(92, 26, 0.55, 'triangle', 0.26, 0.04);
+    this.playTone(440, 88, 0.24, 'square', 0.14, 0.02);
+  }
 }
 
 export const soundEngine = new SoundEngine();

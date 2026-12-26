@@ -35,6 +35,7 @@ import { CHEER_EMOTE_LIST, NORMAL_EMOTE_LIST } from './engine/emotes';
 import { canAccessPyArenaControl, canAccessPyArenaVip } from './engine/pyArenaUtils';
 import { BUILT_IN_RANKS, RankDefinition } from './engine/ranks';
 import { GoalReplayRecorder } from './engine/replayRecorder';
+import { CITY_NPCS } from './engine/sportsCityData';
 import { InputManager } from './input/inputManager';
 import { Language, TRANSLATIONS } from './i18n/translations';
 import { NetworkAdapter, WebSocketNetworkAdapter } from './network/networkAdapter';
@@ -47,7 +48,9 @@ import {
   GameModeId,
   GameScreen,
   GoalReplayClip,
+  HatId,
   HudSnapshot,
+  KitId,
   LobbyNpc,
   NpcType,
   PlayerProfile,
@@ -62,8 +65,11 @@ import {
   AhlamAlAsrHud,
   BallTagOverlay,
   BrainQuizOverlay,
+  HotPotatoHud,
   RocketGhalabaHud,
+  ShroomRushHud,
 } from './ui/MiniGamesOverlays';
+import { LogoBattleOverlay } from './ui/LogoBattleOverlay';
 import {
   BedWarsShopModal,
   KeeperPickerModal,
@@ -86,6 +92,7 @@ import {
   PyArenaZoneModal,
 } from './ui/PyArenaOverlays';
 import { ReplayOverlay } from './ui/ReplayOverlay';
+import { SportsCityModal } from './ui/SportsCityModal';
 import { TouchControls } from './ui/TouchControls';
 
 export default function App() {
@@ -123,6 +130,7 @@ export default function App() {
   const [showBoothScreen, setShowBoothScreen] = useState(false);
   const [showFanStoreModal, setShowFanStoreModal] = useState(false);
   const [showRestaurantModal, setShowRestaurantModal] = useState(false);
+  const [activeCityNpcId, setActiveCityNpcId] = useState<string | null>(null);
   const [activePyScreen, setActivePyScreen] = useState<'corner' | 'exterior' | null>(null);
   const [ballCam, setBallCam] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -298,6 +306,9 @@ export default function App() {
       PY_BASKET: t.npcPyBasket,
       ROCKET_GHALABA: t.npcRocketGhalaba,
       AHLAM_ALASR: t.npcAhlamAlAsr,
+      SHROOM_RUSH: t.npcShroomRush,
+      HOT_POTATO_SPORE: t.npcHotPotato,
+      LOGO_BATTLE: t.npcLogoBattle,
       _players: lang === 'ar' ? 'لاعب' : 'Online',
     }),
     [t, lang]
@@ -515,6 +526,7 @@ export default function App() {
     setShowBoothScreen(false);
     setShowFanStoreModal(false);
     setShowRestaurantModal(false);
+    setActiveCityNpcId(null);
     setActivePyScreen(null);
     setBallCam(false);
     setControlToastMsg(null);
@@ -682,6 +694,10 @@ export default function App() {
         }
         if (chatOpenRef.current) {
           setChatOpen(false);
+          return;
+        }
+        if (activeCityNpcIdRef.current) {
+          setActiveCityNpcId(null);
           return;
         }
         setActiveNpcModal((prevNpc) => {
@@ -1205,6 +1221,8 @@ export default function App() {
   showFanStoreRef.current = showFanStoreModal;
   const showRestaurantRef = useRef(showRestaurantModal);
   showRestaurantRef.current = showRestaurantModal;
+  const activeCityNpcIdRef = useRef(activeCityNpcId);
+  activeCityNpcIdRef.current = activeCityNpcId;
   const activePyScreenRef = useRef(activePyScreen);
   activePyScreenRef.current = activePyScreen;
   const ballCamRef = useRef(ballCam);
@@ -1255,6 +1273,7 @@ export default function App() {
     showBoothScreen ||
     showFanStoreModal ||
     showRestaurantModal ||
+    Boolean(activeCityNpcId) ||
     Boolean(activePyScreen) ||
     showVoiceRulesModal ||
     emoteWheelOpen ||
@@ -1268,6 +1287,39 @@ export default function App() {
   useEffect(() => {
     inputRef.current?.clear();
   }, [isAnyModalOpen]);
+
+  // Close Sports City NPC dialog when leaving OPEN_WORLD
+  useEffect(() => {
+    if (hud?.mode !== 'OPEN_WORLD' && activeCityNpcId) {
+      setActiveCityNpcId(null);
+    }
+  }, [hud?.mode, activeCityNpcId]);
+
+  // Talk to nearby Sports City NPC with [E]
+  useEffect(() => {
+    const onCityKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyE' || e.repeat) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (hud?.mode === 'OPEN_WORLD' && hud.nearbyCityNpcId && !isAnyModalOpenRef.current) {
+        e.preventDefault();
+        soundEngine.click();
+        setActiveCityNpcId(hud.nearbyCityNpcId);
+      }
+    };
+    window.addEventListener('keydown', onCityKeyDown);
+    return () => window.removeEventListener('keydown', onCityKeyDown);
+  }, [hud?.mode, hud?.nearbyCityNpcId]);
+
+  const applyCityProfileUpdate = useCallback((patch: (cur: PlayerProfile) => PlayerProfile) => {
+    const cur = profileRef.current;
+    if (!cur) return;
+    const next = patch(cur);
+    profileRef.current = next;
+    setProfile(next);
+    void authAdapter.saveProfile(next);
+    adapterRef.current?.updateProfile(next);
+  }, []);
 
   micEnabledRef.current = micEnabled;
 
@@ -1429,7 +1481,9 @@ export default function App() {
             if (
               adapterRef.current?.simulation.world.isVoidWorld ||
               curMode === 'AHLAM_ALASR' ||
-              curMode === 'ROCKET_GHALABA'
+              curMode === 'ROCKET_GHALABA' ||
+              curMode === 'SHROOM_RUSH' ||
+              curMode === 'HOT_POTATO_SPORE'
             ) {
               inputRef.current.triggerAction();
             } else {
@@ -1973,6 +2027,47 @@ export default function App() {
         </div>
       )}
 
+      {hud?.mode === 'OPEN_WORLD' && hud.nearbyCityNpcId && !isAnyModalOpen && (() => {
+        const cityNpc = CITY_NPCS.find((n) => n.id === hud.nearbyCityNpcId);
+        if (!cityNpc) return null;
+        return (
+          <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.click();
+                setActiveCityNpcId(cityNpc.id);
+              }}
+              className="bg-[#0f172a]/95 border-2 border-amber-400 px-5 py-2.5 text-xs sm:text-sm font-black text-amber-200 shadow-xl cursor-pointer hover:brightness-110"
+            >
+              {lang === 'ar'
+                ? `[E] تكلّم مع ${cityNpc.nameAr} · ${cityNpc.roleAr}`
+                : `[E] Talk to ${cityNpc.nameEn} · ${cityNpc.roleEn}`}
+            </button>
+          </div>
+        );
+      })()}
+
+      {hud?.mode === 'OPEN_WORLD' && hud.humanTeam && (
+        <div className="fixed top-[68px] left-3 z-20 pointer-events-none">
+          <div
+            className={`px-3 py-1 border-2 text-[11px] font-black shadow-lg ${
+              hud.humanTeam === 'red'
+                ? 'bg-red-950/90 border-red-500 text-red-200'
+                : 'bg-blue-950/90 border-blue-500 text-blue-200'
+            }`}
+          >
+            {lang === 'ar'
+              ? hud.humanTeam === 'red'
+                ? 'فريقك: الأحمر'
+                : 'فريقك: الأزرق'
+              : hud.humanTeam === 'red'
+              ? 'Team: RED'
+              : 'Team: BLUE'}
+          </div>
+        </div>
+      )}
+
       {hud?.mode === 'POTATOLIGA_PYARENA' && hud.nearbyControlBooth && !isAnyModalOpen && (
         <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
           <button
@@ -2296,6 +2391,27 @@ export default function App() {
         <AhlamAlAsrHud hud={hud} lang={lang} />
       )}
 
+      {/* «سباق الفطر» (SHROOM_RUSH) */}
+      {hud?.mode === 'SHROOM_RUSH' && !activeReplayClip && (
+        <ShroomRushHud hud={hud} lang={lang} />
+      )}
+
+      {/* «البطاطا الحارة» (HOT_POTATO_SPORE) */}
+      {hud?.mode === 'HOT_POTATO_SPORE' && !activeReplayClip && (
+        <HotPotatoHud hud={hud} lang={lang} />
+      )}
+
+      {/* «تحدّي الشعارات» (LOGO_BATTLE) — 16x16 Build-Battle Drawing & Voting */}
+      {hud?.mode === 'LOGO_BATTLE' && profile && !activeReplayClip && (
+        <LogoBattleOverlay
+          hud={hud}
+          lang={lang}
+          localPlayerId={profile.id}
+          onSubmitDrawing={(grid, ready) => adapterRef.current?.submitLogoDrawing(grid, ready)}
+          onVote={(targetId, rating) => adapterRef.current?.submitLogoVote(targetId, rating)}
+        />
+      )}
+
       {hud && !hud.humanAlive && hud.phase === 'PLAYING' && !activeReplayClip && (
         <div className="fixed top-1/3 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
           <div className="bg-[#0d1118]/90 border-2 border-red-500 px-5 py-3 text-center">
@@ -2520,7 +2636,10 @@ export default function App() {
       })()}
 
       {/* Touch & Mobile Virtual Joystick + Action Buttons */}
-      {inputRef.current && hud && !isAnyModalOpen && (
+      {inputRef.current &&
+        hud &&
+        !isAnyModalOpen &&
+        !(hud.mode === 'LOGO_BATTLE' && hud.phase === 'PLAYING') && (
         <TouchControls
           lang={lang}
           mode={hud.mode}
@@ -2749,6 +2868,30 @@ export default function App() {
           speedBoostSeconds={hud.humanResources?.speedBoost ?? 0}
           onOrderFood={(itemId) => adapterRef.current?.orderPyArenaFood(itemId)}
           onClose={() => setShowRestaurantModal(false)}
+        />
+      )}
+
+      {activeCityNpcId && profile && hud?.mode === 'OPEN_WORLD' && (
+        <SportsCityModal
+          npcId={activeCityNpcId}
+          lang={lang}
+          profile={profile}
+          onClose={() => setActiveCityNpcId(null)}
+          onSpendCoins={(amount) =>
+            applyCityProfileUpdate((cur) => ({ ...cur, coins: Math.max(0, cur.coins - amount) }))
+          }
+          onGrantCoins={(amount) =>
+            applyCityProfileUpdate((cur) => ({ ...cur, coins: cur.coins + amount }))
+          }
+          onEquipKit={(kitId: KitId) =>
+            applyCityProfileUpdate((cur) => ({ ...cur, kit: kitId }))
+          }
+          onEquipHat={(hatId: HatId) =>
+            applyCityProfileUpdate((cur) => ({ ...cur, hat: hatId }))
+          }
+          onCityBoost={() => {
+            adapterRef.current?.simulation.applyCityBoost(profile.id, 14);
+          }}
         />
       )}
 

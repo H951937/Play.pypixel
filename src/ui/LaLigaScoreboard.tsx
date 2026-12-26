@@ -289,8 +289,14 @@ export function LaLigaScoreboard({
     );
   }
 
-  // ROCKET_GHALABA & AHLAM_ALASR use their own dedicated HUD scoreboards during play
-  if (hud.mode === 'ROCKET_GHALABA' || hud.mode === 'AHLAM_ALASR') {
+  // ROCKET_GHALABA, AHLAM_ALASR, SHROOM_RUSH, HOT_POTATO_SPORE & LOGO_BATTLE use dedicated HUDs during play
+  if (
+    hud.mode === 'ROCKET_GHALABA' ||
+    hud.mode === 'AHLAM_ALASR' ||
+    hud.mode === 'SHROOM_RUSH' ||
+    hud.mode === 'HOT_POTATO_SPORE' ||
+    hud.mode === 'LOGO_BATTLE'
+  ) {
     return null;
   }
 

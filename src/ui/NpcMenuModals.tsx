@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bed, Compass, Shield, Sparkles, Sword, Trophy, X } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
+import { CITY_PITCHES } from '../engine/sportsCityData';
 import { Language, TRANSLATIONS } from '../i18n/translations';
 import {
   GameModeId,
@@ -81,6 +82,15 @@ export function NpcMenuModal({
     }
     if (npcType === 'AHLAM_ALASR') {
       return countFor('AHLAM_ALASR');
+    }
+    if (npcType === 'SHROOM_RUSH') {
+      return countFor('SHROOM_RUSH');
+    }
+    if (npcType === 'HOT_POTATO_SPORE') {
+      return countFor('HOT_POTATO_SPORE');
+    }
+    if (npcType === 'LOGO_BATTLE') {
+      return countFor('LOGO_BATTLE');
     }
     if (npcType === 'BEDWARS') {
       return (
@@ -187,6 +197,9 @@ export function NpcMenuModal({
               {npcType === 'PY_BASKET' && t.npcPyBasket}
               {npcType === 'ROCKET_GHALABA' && t.npcRocketGhalaba}
               {npcType === 'AHLAM_ALASR' && t.npcAhlamAlAsr}
+              {npcType === 'SHROOM_RUSH' && t.npcShroomRush}
+              {npcType === 'HOT_POTATO_SPORE' && t.npcHotPotato}
+              {npcType === 'LOGO_BATTLE' && t.npcLogoBattle}
             </h2>
             <span
               className={`font-mono-num text-[11px] font-bold px-2 py-0.5 border border-[#0b0e13] flex items-center gap-1.5 ${
@@ -394,24 +407,46 @@ export function NpcMenuModal({
           </div>
         )}
 
-        {/* 4. OPEN WORLD (20 Stadiums) */}
+        {/* 4. OPEN WORLD (Sports City — 9 Varied Pitches) */}
         {npcType === 'OPEN_WORLD' && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs text-slate-300">
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-300">
               <span>{t.openWorldHint}</span>
-              <span className="font-mono-num bg-[#10141c] border border-slate-700 px-2 py-0.5 text-sky-300">
+              <span className="shrink-0 font-mono-num bg-[#10141c] border border-slate-700 px-2 py-0.5 text-sky-300">
                 {countFor('OPEN_WORLD')} {playerUnit}
               </span>
             </div>
-            <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
-              {Array.from({ length: 20 }).map((_, idx) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {CITY_PITCHES.map((p) => (
                 <button
-                  key={idx}
+                  key={p.index}
                   type="button"
-                  onClick={() => handlePickMode('OPEN_WORLD', idx)}
-                  className="mc-btn py-2 px-2 text-xs font-bold text-white cursor-pointer font-mono-num"
+                  onClick={() => handlePickMode('OPEN_WORLD', p.index)}
+                  className="mc-btn py-2 px-3 text-xs font-bold text-white cursor-pointer flex items-center justify-between gap-2 text-start"
                 >
-                  #{idx + 1}
+                  <div className="min-w-0">
+                    <div className="truncate">{isRtl ? p.nameAr : p.nameEn}</div>
+                    <div className="text-[10px] font-normal text-amber-200/85">
+                      {p.surface === 'grass'
+                        ? isRtl
+                          ? 'عشبي'
+                          : 'Grass'
+                        : p.surface === 'street'
+                        ? isRtl
+                          ? 'شوارع'
+                          : 'Street'
+                        : p.surface === 'hara'
+                        ? isRtl
+                          ? 'حارة رملي'
+                          : 'Hara Sand'
+                        : isRtl
+                        ? 'بجدران'
+                        : 'Walled'}
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded bg-black/40 border border-sky-400/60 px-1.5 py-0.5 font-mono-num text-[10px] text-sky-200">
+                    {p.formatLabel}
+                  </span>
                 </button>
               ))}
             </div>
@@ -627,6 +662,110 @@ export function NpcMenuModal({
             </button>
           </div>
         )}
+
+        {/* 13. SHROOM RUSH (سباق الفطر) */}
+        {npcType === 'SHROOM_RUSH' && (
+          <div className="space-y-3">
+            <div className="bg-[#12261a] border border-amber-400/45 rounded-lg p-3 space-y-1.5 text-xs text-slate-200 leading-relaxed">
+              <div className="font-bold text-amber-300">
+                {lang === 'ar' ? 'قوانين سباق الفطر:' : 'Shroom Rush Rules:'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• اجمع أكبر عدد من الفطر خلال 90 ثانية (أو أول لاعب يصل إلى 50 نقطة يفوز)!'
+                  : '• Collect the most mushrooms in 90s (or first to 50 points wins)!'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• الأحمر +1 · الأزرق +2 وسرعة · الذهبي +5 · البنفسجي السام -2!'
+                  : '• Red +1 · Blue +2 & Speed · Gold +5 · Purple Poison -2!'}
+              </div>
+              <div className="text-yellow-300/95 font-semibold">
+                {lang === 'ar'
+                  ? '• اضغط Space أو نقرة للاندفاع وصدم خصومك لسرقة نقطتين منهم!'
+                  : '• Press Space / Click to bump-dash rivals and steal 2 points!'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handlePickMode('SHROOM_RUSH')}
+              className="w-full py-2.5 px-3 text-xs sm:text-sm font-bold text-slate-950 bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 hover:brightness-110 border-2 border-black cursor-pointer flex items-center justify-between"
+            >
+              <span>{t.joinMatch} — {t.npcShroomRush}</span>
+              <span className="font-mono-num text-[11px] bg-black/25 px-2 py-0.5 text-slate-950">
+                {countFor('SHROOM_RUSH')} {playerUnit}
+              </span>
+            </button>
+          </div>
+        )}
+
+        {/* 14. HOT POTATO (البطاطا الحارة) */}
+        {npcType === 'HOT_POTATO_SPORE' && (
+          <div className="space-y-3">
+            <div className="bg-[#29140c] border border-orange-400/50 rounded-lg p-3 space-y-1.5 text-xs text-slate-200 leading-relaxed">
+              <div className="font-bold text-orange-300">
+                {lang === 'ar' ? 'قوانين البطاطا الحارة:' : 'Hot Potato Rules:'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• لاعب واحد يحمل البطاطا المشتعلة بعداد تنازلي (يأخذ سرعة إضافية)!'
+                  : '• One player holds the sizzling Hot Potato bomb (with bonus speed)!'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• المس أي لاعب أو اندفع بـ Space لتمريرها قبل أن تنفجر فيك!'
+                  : '• Touch any rival or lunge with Space to pass it before BOOM!'}
+              </div>
+              <div className="text-red-300/95 font-semibold">
+                {lang === 'ar'
+                  ? '• آخر لاعب صامد يفوز بالجولة!'
+                  : '• Last player standing wins!'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handlePickMode('HOT_POTATO_SPORE')}
+              className="w-full py-2.5 px-3 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 hover:brightness-110 border-2 border-black cursor-pointer flex items-center justify-between"
+            >
+              <span>{t.joinMatch} — {t.npcHotPotato}</span>
+              <span className="font-mono-num text-[11px] bg-black/30 px-2 py-0.5 text-white">
+                {countFor('HOT_POTATO_SPORE')} {playerUnit}
+              </span>
+            </button>
+          </div>
+        )}
+
+        {npcType === 'LOGO_BATTLE' && (
+          <div className="space-y-3">
+            <div className="bg-[#0e131b] border-2 border-[#ec4899]/50 p-3 text-xs text-slate-200 space-y-1.5 leading-relaxed">
+              <div className="text-pink-300 font-bold">
+                {lang === 'ar'
+                  ? '• يظهر شعار نادي أو لاعب أو كأس لمدة 3 دقائق رسم (Build Battle)!'
+                  : '• Draw famous club crests, players & trophies in 3:00!'}
+              </div>
+              <div>
+                {lang === 'ar'
+                  ? '• بعد الرسم يبدأ التصويت بالتقييمات: أسطورية · حلوه · جيده · ميه · سيئه.'
+                  : '• Vote on each player’s art with 5 ratings (Legendary → Bad).'}
+              </div>
+              <div className="text-amber-300 font-semibold">
+                {lang === 'ar'
+                  ? '• أعلى رسمة نقاط تفوز بالتحدي!'
+                  : '• Highest voted drawing wins!'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handlePickMode('LOGO_BATTLE')}
+              className="w-full py-2.5 px-3 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-pink-600 via-fuchsia-500 to-amber-500 hover:brightness-110 border-2 border-black cursor-pointer flex items-center justify-between"
+            >
+              <span>{t.joinMatch} — {t.npcLogoBattle}</span>
+              <span className="font-mono-num text-[11px] bg-black/30 px-2 py-0.5 text-white">
+                {countFor('LOGO_BATTLE')} {playerUnit}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -659,7 +798,7 @@ export function StadiumDirectoryModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           {stadiums.map((st) => (
             <button
               key={st.index}
@@ -675,8 +814,17 @@ export function StadiumDirectoryModal({
                   : 'bg-[#141923] border-slate-700 hover:border-slate-500'
               }`}
             >
-              <div className="text-xs font-bold text-slate-200 font-mono-num">
-                {t.stadiumLabel} #{st.index + 1}
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="truncate text-xs font-bold text-slate-100">
+                  {lang === 'ar'
+                    ? st.nameAr || `${t.stadiumLabel} #${st.index + 1}`
+                    : st.nameEn || `${t.stadiumLabel} #${st.index + 1}`}
+                </span>
+                {st.formatLabel && (
+                  <span className="shrink-0 rounded bg-sky-900/70 border border-sky-400/60 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-sky-200">
+                    {st.formatLabel}
+                  </span>
+                )}
               </div>
               <div className="text-xs font-mono-num mt-1 flex items-center gap-1.5">
                 <span className="text-red-400 font-bold">{st.redScore}</span>

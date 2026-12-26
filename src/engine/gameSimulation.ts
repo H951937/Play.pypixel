@@ -15,11 +15,16 @@ import type {
   GeneratorObject,
   HairStyleId,
   HatId,
+  HotPotatoState,
   HudSnapshot,
   InputState,
   KitId,
   LobbyNpc,
+  LogoBattleState,
+  LogoVoteRating,
   MatchRewardEvent,
+  MushroomItem,
+  MushroomItemKind,
   Particle,
   PlayerProfile,
   PyArenaControlAction,
@@ -30,6 +35,7 @@ import type {
   ScoreboardRow,
   ServerPopulationInfo,
   ServerSnapshotPayload,
+  ShroomRushState,
   SoundEventKind,
   StadiumInfo,
   TeamId,
@@ -39,6 +45,18 @@ import { AHLAM_WEAPON_BY_ID, pickRandomAhlamWeapon } from './ahlamWeapons.ts';
 import { EMOTE_BY_ID } from './emotes.ts';
 import { DEFAULT_CHEER_FLAG_ID, VALID_CHEER_FLAG_IDS } from './cheerFlags.ts';
 import { buildBrainQuizDeck } from './brainQuizBank.ts';
+import {
+  EMPTY_LOGO_GRID,
+  LOGO_VOTE_POINTS,
+  isValidLogoVoteRating,
+  pickRandomLogoPrompt,
+  sanitizeLogoGrid,
+} from './logoBattleBank.ts';
+import {
+  CITY_NPCS,
+  CITY_PITCHES,
+  CITY_SPAWN,
+} from './sportsCityData.ts';
 import {
   PYARENA_FAN_MENU_ITEMS,
   PYARENA_FORMATIONS,
@@ -97,6 +115,9 @@ export const MODE_META: Record<GameModeId, ModeMeta> = {
   PY_BASKET: { minPlayers: 2, maxPlayers: 10, matchDuration: 150, hasWaitingLobby: true, isDuelQueue: false },
   ROCKET_GHALABA: { minPlayers: 2, maxPlayers: 6, matchDuration: 300, hasWaitingLobby: true, isDuelQueue: false },
   AHLAM_ALASR: { minPlayers: 2, maxPlayers: 10, matchDuration: 180, hasWaitingLobby: true, isDuelQueue: false },
+  SHROOM_RUSH: { minPlayers: 2, maxPlayers: 10, matchDuration: 90, hasWaitingLobby: true, isDuelQueue: false },
+  HOT_POTATO_SPORE: { minPlayers: 2, maxPlayers: 10, matchDuration: 0, hasWaitingLobby: true, isDuelQueue: false },
+  LOGO_BATTLE: { minPlayers: 2, maxPlayers: 10, matchDuration: 0, hasWaitingLobby: true, isDuelQueue: false },
 };
 
 const EMPTY_INPUT: InputState = {
@@ -145,6 +166,10 @@ export class GameSimulation {
   public brainQuiz: BrainQuizState | null = null;
   public rocketState: RocketGhalabaState | null = null;
   public ahlamState: AhlamAlAsrState | null = null;
+  public shroomRushState: ShroomRushState | null = null;
+  public hotPotatoState: HotPotatoState | null = null;
+  public logoBattleState: LogoBattleState | null = null;
+  private shroomCounter = 0;
   private projCounter = 0;
   private quizDeck: BrainQuizQuestion[] = [];
   private ballTagGraceTimer = 0;
@@ -263,6 +288,9 @@ export class GameSimulation {
     if (npcId === 'PY_BASKET') return sumMode('PY_BASKET');
     if (npcId === 'ROCKET_GHALABA') return sumMode('ROCKET_GHALABA');
     if (npcId === 'AHLAM_ALASR') return sumMode('AHLAM_ALASR');
+    if (npcId === 'SHROOM_RUSH') return sumMode('SHROOM_RUSH');
+    if (npcId === 'HOT_POTATO_SPORE') return sumMode('HOT_POTATO_SPORE');
+    if (npcId === 'LOGO_BATTLE') return sumMode('LOGO_BATTLE');
     return (
       sumMode('SKYWARS_SOLO') +
       sumMode('SKYWARS_DUO') +
@@ -316,6 +344,9 @@ export class GameSimulation {
     this.brainQuiz = null;
     this.rocketState = mode === 'ROCKET_GHALABA' ? this.createInitialRocketState() : null;
     this.ahlamState = mode === 'AHLAM_ALASR' ? { targetKills: 15, projectiles: [], killFeed: [] } : null;
+    this.shroomRushState = mode === 'SHROOM_RUSH' ? this.createInitialShroomRushState() : null;
+    this.hotPotatoState = mode === 'HOT_POTATO_SPORE' ? this.createInitialHotPotatoState() : null;
+    this.logoBattleState = null;
     this.quizDeck = [];
     this.ballTagGraceTimer = 0;
     this.ballTagIdleTimer = 0;
@@ -407,10 +438,9 @@ export class GameSimulation {
     } else if (this.phase === 'WAITING' && this.world.isVoidWorld) {
       x = sp.x + (Math.random() - 0.5) * 28;
       y = sp.y + (Math.random() - 0.5) * 28;
-    } else if (this.mode === 'OPEN_WORLD' && this.stadiums[0]) {
-      const st0 = this.stadiums[0];
-      x = st0.x + st0.width * (team === 'red' ? 0.25 : 0.75);
-      y = st0.y + st0.height * 0.5;
+    } else if (this.mode === 'OPEN_WORLD') {
+      x = CITY_SPAWN.x + (Math.random() - 0.5) * 90;
+      y = CITY_SPAWN.y + (Math.random() - 0.5) * 50;
     }
 
     const player: EntityPlayer = {
@@ -587,6 +617,19 @@ export class GameSimulation {
           this.players.every((pl) => this.brainQuiz!.submittedAnswers[pl.id] !== undefined)
         ) {
           this.enterBrainQuizReveal();
+        }
+        return;
+      }
+      if (this.mode === 'LOGO_BATTLE' && this.logoBattleState) {
+        if (this.players.length < 2) {
+          this.finishLogoBattleMatch();
+          return;
+        }
+        if (
+          this.logoBattleState.phase === 'drawing' &&
+          this.players.every((pl) => this.logoBattleState!.readyIds.includes(pl.id))
+        ) {
+          this.enterLogoBattleVoting();
         }
         return;
       }
@@ -796,6 +839,19 @@ export class GameSimulation {
     if (this.mode === 'AHLAM_ALASR') {
       this.ahlamState = { targetKills: 15, projectiles: [], killFeed: [] };
     }
+    if (this.mode === 'SHROOM_RUSH') {
+      this.shroomRushState = this.createInitialShroomRushState();
+      this.seedShroomRushItems();
+    }
+    if (this.mode === 'HOT_POTATO_SPORE') {
+      this.hotPotatoState = this.createInitialHotPotatoState();
+      this.assignRandomHotPotato();
+    }
+    if (this.mode === 'LOGO_BATTLE') {
+      this.initLogoBattleMode();
+      this.pendingSounds.push('whistle');
+      return;
+    }
 
     if (this.mode.startsWith('ONE_NET')) {
       this.assignRandomKeeper();
@@ -926,6 +982,9 @@ export class GameSimulation {
     this.brainQuiz = null;
     this.rocketState = this.mode === 'ROCKET_GHALABA' ? this.createInitialRocketState() : null;
     this.ahlamState = this.mode === 'AHLAM_ALASR' ? { targetKills: 15, projectiles: [], killFeed: [] } : null;
+    this.shroomRushState = this.mode === 'SHROOM_RUSH' ? this.createInitialShroomRushState() : null;
+    this.hotPotatoState = this.mode === 'HOT_POTATO_SPORE' ? this.createInitialHotPotatoState() : null;
+    this.logoBattleState = null;
     for (const p of this.players) {
       p.isKeeper = false;
       p.alive = true;
@@ -936,7 +995,7 @@ export class GameSimulation {
       p.slowTimer = 0;
       p.slipTimer = 0;
     }
-    if (this.mode === 'BALL_TAG' || this.mode === 'BRAIN_QUIZ') {
+    if (this.mode === 'BALL_TAG' || this.mode === 'BRAIN_QUIZ' || this.mode === 'LOGO_BATTLE') {
       if (this.players.length < MODE_META[this.mode].minPlayers) {
         this.phase = 'WAITING';
         this.waitCountdown = 5;
@@ -965,7 +1024,10 @@ export class GameSimulation {
       mode === 'ONE_NET_SOLO' ||
       mode === 'BALL_TAG' ||
       mode === 'BRAIN_QUIZ' ||
-      mode === 'AHLAM_ALASR'
+      mode === 'AHLAM_ALASR' ||
+      mode === 'SHROOM_RUSH' ||
+      mode === 'HOT_POTATO_SPORE' ||
+      mode === 'LOGO_BATTLE'
     ) {
       return ['ffa'];
     }
@@ -1167,6 +1229,38 @@ export class GameSimulation {
           }
         }
       }
+      // Check Red & Blue Team Selection Pads beside every Sports City pitch
+      for (const p of this.players) {
+        for (const cp of CITY_PITCHES) {
+          const onRed =
+            p.x >= cp.redPad.x &&
+            p.x <= cp.redPad.x + cp.redPad.w &&
+            p.y >= cp.redPad.y &&
+            p.y <= cp.redPad.y + cp.redPad.h;
+          const onBlue =
+            p.x >= cp.bluePad.x &&
+            p.x <= cp.bluePad.x + cp.bluePad.w &&
+            p.y >= cp.bluePad.y &&
+            p.y <= cp.bluePad.y + cp.bluePad.h;
+          if (onRed && p.team !== 'red') {
+            p.team = 'red';
+            this.pendingSounds.push('pickup');
+            if (p.id === this.localPlayerId) {
+              this.bannerText = `انضممت للفريق الأحمر · ${cp.nameAr}`;
+              this.bannerColor = '#ef4444';
+              this.bannerTimer = 1.6;
+            }
+          } else if (onBlue && p.team !== 'blue') {
+            p.team = 'blue';
+            this.pendingSounds.push('pickup');
+            if (p.id === this.localPlayerId) {
+              this.bannerText = `انضممت للفريق الأزرق · ${cp.nameAr}`;
+              this.bannerColor = '#3b82f6';
+              this.bannerTimer = 1.6;
+            }
+          }
+        }
+      }
     }
 
     if (this.mode === 'POTATOLIGA_PYARENA' && this.pyArena) {
@@ -1191,6 +1285,12 @@ export class GameSimulation {
       this.stepRocketGhalabaLogic(dt);
     } else if (this.mode === 'AHLAM_ALASR') {
       this.stepAhlamAlAsrLogic(dt);
+    } else if (this.mode === 'SHROOM_RUSH') {
+      this.stepShroomRushLogic(dt);
+    } else if (this.mode === 'HOT_POTATO_SPORE') {
+      this.stepHotPotatoLogic(dt);
+    } else if (this.mode === 'LOGO_BATTLE') {
+      this.stepLogoBattleLogic(dt);
     }
 
     for (const p of this.players) {
@@ -1325,7 +1425,17 @@ export class GameSimulation {
       p.sprintStamina = Math.min(100, p.sprintStamina + dt * 20);
     }
 
-    let speed = this.mode === 'POTATOLIGA_PYARENA' ? 265 : this.mode === 'AHLAM_ALASR' ? 238 : 215;
+    let speed =
+      this.mode === 'POTATOLIGA_PYARENA'
+        ? 265
+        : this.mode === 'AHLAM_ALASR' || this.mode === 'SHROOM_RUSH'
+          ? 238
+          : this.mode === 'HOT_POTATO_SPORE'
+            ? 232
+            : 215;
+    if (this.mode === 'HOT_POTATO_SPORE' && this.hotPotatoState?.carrierId === p.id) {
+      speed *= 1.24;
+    }
     if (canSprint) speed *= 1.38;
     if (p.speedBoostTimer > 0) speed *= 1.35;
     if (p.slowTimer && p.slowTimer > 0) speed *= 0.56;
@@ -1487,6 +1597,18 @@ export class GameSimulation {
       return;
     }
     if (this.mode === 'ROCKET_GHALABA') {
+      return;
+    }
+    if (this.mode === 'SHROOM_RUSH' && this.phase === 'PLAYING') {
+      if (input.actionJustPressed && p.kickCooldown <= 0) {
+        this.performShroomBumpDash(p);
+      }
+      return;
+    }
+    if (this.mode === 'HOT_POTATO_SPORE' && this.phase === 'PLAYING') {
+      if (input.actionJustPressed && p.kickCooldown <= 0) {
+        this.performHotPotatoLunge(p);
+      }
       return;
     }
     if (this.mode.startsWith('SKYWARS') || this.mode === 'DUEL_SKYWARS_1V1') {
@@ -2072,7 +2194,7 @@ export class GameSimulation {
     if (this.mode === 'OPEN_WORLD' && ball.stadiumIndex !== undefined) {
       const st = this.stadiums[ball.stadiumIndex];
       if (!st) return;
-      const goalH = 120;
+      const goalH = st.goalH ?? 120;
       const goalTop = st.y + st.height / 2 - goalH / 2;
       const goalBot = st.y + st.height / 2 + goalH / 2;
       const inGoalY = ball.y > goalTop && ball.y < goalBot;
@@ -2669,6 +2791,12 @@ export class GameSimulation {
       }
       return;
     }
+    if (this.mode === 'SHROOM_RUSH') {
+      const sc = this.shroomRushState?.scores || {};
+      const champ = [...this.players].sort((a, b) => (sc[b.id] || 0) - (sc[a.id] || 0))[0];
+      this.finishFfaWinner(champ?.id ?? null, champ?.name ?? null);
+      return;
+    }
     const red = this.scores.red || 0;
     const blue = this.scores.blue || 0;
     if (red > blue) this.finishMatchWithWinner('red');
@@ -2725,6 +2853,25 @@ export class GameSimulation {
       }
     }
     return null;
+  }
+
+  public getNearbyCityNpc(p: EntityPlayer): string | null {
+    if (this.mode !== 'OPEN_WORLD') return null;
+    for (const cn of CITY_NPCS) {
+      if (Math.hypot(p.x - cn.x, p.y - cn.y) < 88) {
+        return cn.id;
+      }
+    }
+    return null;
+  }
+
+  public applyCityBoost(playerId: string, duration = 12): void {
+    const p = this.players.find((pl) => pl.id === playerId);
+    if (!p) return;
+    p.speedBoostTimer = Math.max(p.speedBoostTimer, duration);
+    p.hp = p.maxHp;
+    this.spawnParticles(p.x, p.y, '#4ade80', 12, 110);
+    this.pendingSounds.push('pickup');
   }
 
   public isNearbyShop(p: EntityPlayer): boolean {
@@ -3437,6 +3584,9 @@ export class GameSimulation {
       ...(this.brainQuiz ? { brainQuiz: this.brainQuiz } : {}),
       ...(this.rocketState ? { rocketState: this.rocketState } : {}),
       ...(this.ahlamState ? { ahlamState: this.ahlamState } : {}),
+      ...(this.shroomRushState ? { shroomRushState: this.shroomRushState } : {}),
+      ...(this.hotPotatoState ? { hotPotatoState: this.hotPotatoState } : {}),
+      ...(this.logoBattleState ? { logoBattleState: this.logoBattleState } : {}),
       soundEvents: this.pendingSounds.splice(0),
       rewards: this.pendingRewards.splice(0),
       population,
@@ -3498,6 +3648,15 @@ export class GameSimulation {
     }
     if (snap.ahlamState !== undefined) {
       this.ahlamState = snap.ahlamState;
+    }
+    if (snap.shroomRushState !== undefined) {
+      this.shroomRushState = snap.shroomRushState;
+    }
+    if (snap.hotPotatoState !== undefined) {
+      this.hotPotatoState = snap.hotPotatoState;
+    }
+    if (snap.logoBattleState !== undefined) {
+      this.logoBattleState = snap.logoBattleState;
     }
     if (snap.shakeIntensity > this.shakeIntensity) {
       this.shakeIntensity = snap.shakeIntensity;
@@ -3886,6 +4045,12 @@ export class GameSimulation {
         this.rocketState.explosion = null;
       }
     }
+    if (this.mode === 'HOT_POTATO_SPORE' && this.hotPotatoState?.explosion) {
+      this.hotPotatoState.explosion.timer = Math.max(0, this.hotPotatoState.explosion.timer - dt);
+      if (this.hotPotatoState.explosion.timer <= 0) {
+        this.hotPotatoState.explosion = null;
+      }
+    }
     this.updateParticles(dt);
 
     for (const p of this.players) {
@@ -3991,7 +4156,11 @@ export class GameSimulation {
       scoreboardRows.push({ label: 'Players', value: String(this.roomPlayerCount ?? this.players.length), color: '#38bdf8' });
     } else if (this.mode === 'OPEN_WORLD') {
       const st = this.stadiums[this.activeStadiumIndex];
-      scoreboardRows.push({ label: 'Stadium', value: `#${this.activeStadiumIndex + 1} / 20`, color: '#38bdf8' });
+      scoreboardRows.push({
+        label: st?.formatLabel ? `${st.nameAr || `#${st.index + 1}`} (${st.formatLabel})` : `#${this.activeStadiumIndex + 1}`,
+        value: `${this.stadiums.length} ملاعب`,
+        color: '#38bdf8',
+      });
       if (st) {
         scoreboardRows.push({ label: 'Red', value: `${st.redScore} / 5`, color: '#ef4444' });
         scoreboardRows.push({ label: 'Blue', value: `${st.blueScore} / 5`, color: '#3b82f6' });
@@ -4093,6 +4262,47 @@ export class GameSimulation {
           color: pl.color,
         });
       }
+    } else if (this.mode === 'SHROOM_RUSH') {
+      const sc = this.shroomRushState?.scores || {};
+      const ranked = [...this.players]
+        .sort((a, b) => (sc[b.id] || 0) - (sc[a.id] || 0))
+        .slice(0, 4);
+      for (const pl of ranked) {
+        scoreboardRows.push({
+          label: pl.name.slice(0, 10),
+          value: String(sc[pl.id] || 0),
+          color: pl.color,
+        });
+      }
+    } else if (this.mode === 'HOT_POTATO_SPORE') {
+      const aliveCount = this.players.filter((pl) => pl.alive).length;
+      scoreboardRows.push({
+        label: 'Alive',
+        value: `${aliveCount}/${this.players.length}`,
+        color: '#f97316',
+      });
+      scoreboardRows.push({
+        label: 'Round',
+        value: String(this.hotPotatoState?.round ?? 1),
+        color: '#facc15',
+      });
+    } else if (this.mode === 'LOGO_BATTLE' && this.logoBattleState) {
+      const lb = this.logoBattleState;
+      scoreboardRows.push({
+        label: lb.phase === 'drawing' ? 'Draw' : 'Vote',
+        value: `${Math.max(0, Math.ceil(lb.timeLeft))}s`,
+        color: '#ec4899',
+      });
+      const sorted = [...this.players]
+        .sort((a, b) => (lb.scores[b.id] ?? 0) - (lb.scores[a.id] ?? 0))
+        .slice(0, 5);
+      for (const pl of sorted) {
+        scoreboardRows.push({
+          label: pl.name.slice(0, 10),
+          value: String(lb.scores[pl.id] ?? 0),
+          color: pl.color,
+        });
+      }
     } else {
       scoreboardRows.push({ label: 'Red', value: String(this.scores.red || 0), color: '#ef4444' });
       scoreboardRows.push({ label: 'Blue', value: String(this.scores.blue || 0), color: '#3b82f6' });
@@ -4104,7 +4314,10 @@ export class GameSimulation {
         (this.mode === 'ONE_NET_SOLO' ||
         this.mode === 'BRAIN_QUIZ' ||
         this.mode === 'BALL_TAG' ||
-        this.mode === 'AHLAM_ALASR'
+        this.mode === 'AHLAM_ALASR' ||
+        this.mode === 'SHROOM_RUSH' ||
+        this.mode === 'HOT_POTATO_SPORE' ||
+        this.mode === 'LOGO_BATTLE'
           ? human.id === this.winnerId || human.name === this.winnerName
           : this.winnerTeam && human.team === this.winnerTeam)
     );
@@ -4146,6 +4359,8 @@ export class GameSimulation {
       nearbyFanStore,
       nearbyRestaurant,
       nearbyPyScreen,
+      nearbyCityNpcId: human ? this.getNearbyCityNpc(human) : null,
+      humanTeam: human?.team,
       humanEmoteId,
       inVipZone,
       activeStadiumIndex: this.activeStadiumIndex,
@@ -4169,9 +4384,15 @@ export class GameSimulation {
       ...(this.brainQuiz ? { brainQuiz: this.brainQuiz } : {}),
       ...(this.rocketState ? { rocketState: this.rocketState } : {}),
       ...(this.ahlamState ? { ahlamState: this.ahlamState } : {}),
+      ...(this.shroomRushState ? { shroomRushState: this.shroomRushState } : {}),
+      ...(this.hotPotatoState ? { hotPotatoState: this.hotPotatoState } : {}),
+      ...(this.logoBattleState ? { logoBattleState: this.logoBattleState } : {}),
       ...(this.mode === 'ROCKET_GHALABA' ? { humanBoost: Math.round(human?.boost ?? 100) } : {}),
       ...(this.mode === 'AHLAM_ALASR'
         ? { humanWeapon: human?.ahlamWeapon ?? 'pistol', humanKills: human?.kills ?? 0 }
+        : {}),
+      ...(this.mode === 'SHROOM_RUSH'
+        ? { humanMushrooms: this.shroomRushState?.scores[human?.id ?? ''] ?? 0 }
         : {}),
       scoreboardRows,
       onlineCount: this.lastPopulation.totalOnline,
@@ -4244,6 +4465,9 @@ export class GameSimulation {
     const ahSig = this.ahlamState
       ? `${human?.ahlamWeapon ?? ''}:${human?.kills ?? 0}:${this.ahlamState.killFeed.map((k) => k.id).join(',')}`
       : '';
+    const lbSig = this.logoBattleState
+      ? `${this.logoBattleState.phase}:${this.logoBattleState.promptId}:${Math.ceil(this.logoBattleState.timeLeft)}:${this.logoBattleState.voteIndex}:${this.logoBattleState.readyIds.length}:${Object.values(this.logoBattleState.votes).reduce((n, v) => n + Object.keys(v).length, 0)}:${Object.values(this.logoBattleState.scores).join(',')}`
+      : '';
     return [
       this.mode,
       this.phase,
@@ -4268,6 +4492,8 @@ export class GameSimulation {
       nearbyStore,
       nearbyRest,
       nearbyScreen,
+      human ? this.getNearbyCityNpc(human) ?? '' : '',
+      human?.team ?? '',
       humanEmoteSig,
       humanGearSig,
       inVip,
@@ -4298,6 +4524,7 @@ export class GameSimulation {
       bqSig,
       rkSig,
       ahSig,
+      lbSig,
     ].join('|');
   }
 
@@ -4316,6 +4543,14 @@ export class GameSimulation {
         this.brainQuiz.playerScores[p.id] = 0;
         this.brainQuiz.playerStreaks[p.id] = 0;
       }
+    } else if (this.mode === 'LOGO_BATTLE' && this.logoBattleState) {
+      if (this.logoBattleState.submissions[p.id] === undefined) {
+        this.logoBattleState.submissions[p.id] = EMPTY_LOGO_GRID;
+      }
+      if (this.logoBattleState.scores[p.id] === undefined) {
+        this.logoBattleState.scores[p.id] = 0;
+      }
+      this.logoBattleState.artistNames[p.id] = p.name;
     }
   }
 
@@ -4948,6 +5183,572 @@ export class GameSimulation {
           }
         }
         st.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  // =========================================================================
+  // SHROOM RUSH («سباق الفطر») — Magic Mushroom Collectible & Steal Arena
+  // =========================================================================
+  private createInitialShroomRushState(): ShroomRushState {
+    return {
+      targetScore: 50,
+      items: [],
+      scores: {},
+    };
+  }
+
+  private createInitialHotPotatoState(): HotPotatoState {
+    return {
+      round: 1,
+      carrierId: null,
+      fuseLeft: 12,
+      fuseMax: 12,
+      passCooldown: 0,
+      resetTimer: 0,
+      explosion: null,
+      lastVictimName: null,
+    };
+  }
+
+  private finishFfaWinner(winnerId: string | null, winnerName: string | null): void {
+    this.phase = 'ENDED';
+    this.winnerId = winnerId;
+    this.winnerName = winnerName;
+    this.winnerTeam = 'ffa';
+    this.pendingSounds.push('whistle');
+    if (!this.rewardsGranted) {
+      this.rewardsGranted = true;
+      for (const p of this.players) {
+        const won = p.id === this.winnerId;
+        this.pendingRewards.push({
+          playerId: p.id,
+          coins: won ? 75 : 25,
+          win: won,
+          goals: 0,
+          kills: p.kills,
+        });
+      }
+    }
+  }
+
+  private spawnRandomMushroomItem(): MushroomItem {
+    const roll = Math.random();
+    const kind: MushroomItemKind =
+      roll < 0.11 ? 'gold' : roll < 0.24 ? 'poison' : roll < 0.48 ? 'blue' : 'red';
+    const margin = 90;
+    const solids = this.world.solidRects || [];
+    let x = this.world.width / 2;
+    let y = this.world.height / 2;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const tx = margin + Math.random() * (this.world.width - margin * 2);
+      const ty = margin + Math.random() * (this.world.height - margin * 2);
+      const hitsSolid = solids.some(
+        (r) => tx > r.x - 22 && tx < r.x + r.w + 22 && ty > r.y - 22 && ty < r.y + r.h + 22
+      );
+      if (!hitsSolid) {
+        x = tx;
+        y = ty;
+        break;
+      }
+    }
+    this.shroomCounter += 1;
+    return {
+      id: `sh_${this.shroomCounter}`,
+      x,
+      y,
+      kind,
+      bobPhase: Math.random() * Math.PI * 2,
+    };
+  }
+
+  private seedShroomRushItems(): void {
+    if (!this.shroomRushState) return;
+    this.shroomRushState.items = [];
+    for (let i = 0; i < 18; i++) {
+      this.shroomRushState.items.push(this.spawnRandomMushroomItem());
+    }
+  }
+
+  private performShroomBumpDash(p: EntityPlayer): void {
+    const st = this.shroomRushState;
+    if (!st) return;
+    p.kickCooldown = 0.85;
+    p.vx += Math.cos(p.facing) * 340;
+    p.vy += Math.sin(p.facing) * 340;
+    this.spawnParticles(p.x, p.y, '#fde047', 6, 120);
+    this.pendingSounds.push('boostPad');
+
+    for (const other of this.players) {
+      if (other.id === p.id || !other.alive || other.invulnTimer > 0) continue;
+      const dx = other.x - p.x;
+      const dy = other.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 62) {
+        const nx = d > 0.01 ? dx / d : Math.cos(p.facing);
+        const ny = d > 0.01 ? dy / d : Math.sin(p.facing);
+        other.vx += nx * 380;
+        other.vy += ny * 380;
+        other.hitFlashTimer = 0.18;
+        other.invulnTimer = 0.65;
+        this.pendingSounds.push('bonk');
+        this.spawnParticles(other.x, other.y, '#fb7185', 10, 160);
+        const otherScore = st.scores[other.id] || 0;
+        if (otherScore > 0) {
+          const stolen = Math.min(2, otherScore);
+          st.scores[other.id] = otherScore - stolen;
+          st.scores[p.id] = (st.scores[p.id] || 0) + stolen;
+          p.kills += 1;
+          this.bannerText = `${p.name} +${stolen}!`;
+          this.bannerColor = '#facc15';
+          this.bannerTimer = 0.9;
+        }
+      }
+    }
+  }
+
+  private stepShroomRushLogic(dt: number): void {
+    const st = this.shroomRushState;
+    if (!st || this.phase !== 'PLAYING') return;
+
+    while (st.items.length < 18) {
+      st.items.push(this.spawnRandomMushroomItem());
+    }
+
+    // Collect items
+    for (let i = st.items.length - 1; i >= 0; i--) {
+      const it = st.items[i];
+      it.bobPhase += dt * 3.8;
+      let taken = false;
+      for (const p of this.players) {
+        if (!p.alive) continue;
+        if (Math.hypot(p.x - it.x, p.y - it.y) < p.radius + 17) {
+          if (it.kind === 'red') {
+            st.scores[p.id] = (st.scores[p.id] || 0) + 1;
+            this.spawnParticles(it.x, it.y, '#ef4444', 6, 95);
+            this.pendingSounds.push('pickup');
+          } else if (it.kind === 'blue') {
+            st.scores[p.id] = (st.scores[p.id] || 0) + 2;
+            p.speedBoostTimer = Math.max(p.speedBoostTimer, 2.2);
+            this.spawnParticles(it.x, it.y, '#38bdf8', 9, 130);
+            this.pendingSounds.push('boostPad');
+          } else if (it.kind === 'gold') {
+            st.scores[p.id] = (st.scores[p.id] || 0) + 5;
+            p.speedBoostTimer = Math.max(p.speedBoostTimer, 2.8);
+            this.spawnParticles(it.x, it.y, '#facc15', 14, 175);
+            this.pendingSounds.push('quizCorrect');
+          } else {
+            st.scores[p.id] = Math.max(0, (st.scores[p.id] || 0) - 2);
+            p.slowTimer = 1.6;
+            p.hitFlashTimer = 0.2;
+            this.spawnParticles(it.x, it.y, '#a855f7', 10, 130);
+            this.pendingSounds.push('splat');
+          }
+          taken = true;
+          if ((st.scores[p.id] || 0) >= st.targetScore) {
+            this.finishFfaWinner(p.id, p.name);
+            return;
+          }
+          break;
+        }
+      }
+      if (taken) {
+        st.items.splice(i, 1);
+      }
+    }
+
+    // Smart bot AI: chase golden/blue/red shrooms, dodge poison, bump rich rivals
+    for (const bot of this.players) {
+      if (!bot.id.startsWith('bot_') || !bot.alive) continue;
+      let bestItem: MushroomItem | null = null;
+      let bestVal = -Infinity;
+      for (const it of st.items) {
+        if (it.kind === 'poison') continue;
+        const dist = Math.hypot(it.x - bot.x, it.y - bot.y) + 1;
+        const weight = it.kind === 'gold' ? 5.5 : it.kind === 'blue' ? 2.4 : 1.0;
+        const val = (weight * 220) / dist;
+        if (val > bestVal) {
+          bestVal = val;
+          bestItem = it;
+        }
+      }
+      let moveX = 0;
+      let moveY = 0;
+      if (bestItem) {
+        const dx = bestItem.x - bot.x;
+        const dy = bestItem.y - bot.y;
+        const d = Math.hypot(dx, dy) || 1;
+        moveX = dx / d;
+        moveY = dy / d;
+      }
+      let dash = false;
+      for (const other of this.players) {
+        if (other.id === bot.id || !other.alive) continue;
+        if (Math.hypot(other.x - bot.x, other.y - bot.y) < 56 && (st.scores[other.id] || 0) >= 2 && bot.kickCooldown <= 0) {
+          dash = true;
+          break;
+        }
+      }
+      this.setPlayerInput(bot.id, {
+        moveX,
+        moveY,
+        sprint: Boolean(bestItem && bestItem.kind === 'gold'),
+        actionJustPressed: dash,
+        placeJustPressed: false,
+        interactJustPressed: false,
+        hotbarSlot: 1,
+      });
+    }
+  }
+
+  // =========================================================================
+  // HOT POTATO («البطاطا الحارة») — Explosive Tag Elimination Arena
+  // =========================================================================
+  private assignRandomHotPotato(): void {
+    const st = this.hotPotatoState;
+    if (!st) return;
+    const alive = this.players.filter((p) => p.alive);
+    if (alive.length <= 1) {
+      this.finishFfaWinner(alive[0]?.id ?? null, alive[0]?.name ?? null);
+      return;
+    }
+    const pick = alive[Math.floor(Math.random() * alive.length)];
+    const fuse = Math.max(7.5, 13 - Math.min(4.5, (st.round - 1) * 0.8));
+    st.carrierId = pick.id;
+    st.fuseMax = fuse;
+    st.fuseLeft = fuse;
+    st.passCooldown = 0.65;
+    this.bannerText = `${pick.name}!`;
+    this.bannerColor = '#f97316';
+    this.bannerTimer = 1.4;
+    this.pendingSounds.push('countdownTick');
+  }
+
+  private performHotPotatoLunge(p: EntityPlayer): void {
+    p.kickCooldown = 0.9;
+    p.vx += Math.cos(p.facing) * 370;
+    p.vy += Math.sin(p.facing) * 370;
+    this.spawnParticles(p.x, p.y, '#fb923c', 6, 120);
+    this.pendingSounds.push('kick');
+  }
+
+  private stepHotPotatoLogic(dt: number): void {
+    const st = this.hotPotatoState;
+    if (!st || this.phase !== 'PLAYING') return;
+
+    if (st.explosion) {
+      st.explosion.timer = Math.max(0, st.explosion.timer - dt);
+      if (st.explosion.timer <= 0) st.explosion = null;
+    }
+    if (st.passCooldown > 0) st.passCooldown = Math.max(0, st.passCooldown - dt);
+
+    const alive = this.players.filter((p) => p.alive);
+    if (alive.length <= 1) {
+      this.finishFfaWinner(alive[0]?.id ?? null, alive[0]?.name ?? null);
+      return;
+    }
+
+    if (st.resetTimer > 0) {
+      st.resetTimer = Math.max(0, st.resetTimer - dt);
+      if (st.resetTimer <= 0) {
+        st.round += 1;
+        this.assignRandomHotPotato();
+      }
+      return;
+    }
+
+    let carrier = st.carrierId ? this.playerById.get(st.carrierId) : undefined;
+    if (!carrier || !carrier.alive) {
+      this.assignRandomHotPotato();
+      carrier = st.carrierId ? this.playerById.get(st.carrierId) : undefined;
+      if (!carrier) return;
+    }
+
+    const prevSec = Math.ceil(st.fuseLeft);
+    st.fuseLeft = Math.max(0, st.fuseLeft - dt);
+    const curSec = Math.ceil(st.fuseLeft);
+    if (curSec < prevSec && curSec <= 3 && curSec >= 1) {
+      this.pendingSounds.push('countdownTick');
+    }
+
+    // Contact pass!
+    if (st.passCooldown <= 0) {
+      for (const other of alive) {
+        if (other.id === carrier.id) continue;
+        const d = Math.hypot(other.x - carrier.x, other.y - carrier.y);
+        if (d < carrier.radius + other.radius + 10) {
+          st.carrierId = other.id;
+          st.passCooldown = 0.65;
+          const nx = d > 0.01 ? (other.x - carrier.x) / d : 1;
+          const ny = d > 0.01 ? (other.y - carrier.y) / d : 0;
+          carrier.vx -= nx * 240;
+          carrier.vy -= ny * 240;
+          other.vx += nx * 180;
+          other.vy += ny * 180;
+          other.hitFlashTimer = 0.2;
+          this.pendingSounds.push('slap');
+          this.spawnParticles(other.x, other.y, '#facc15', 10, 145);
+          carrier = other;
+          break;
+        }
+      }
+    }
+
+    // BOOM!
+    if (st.fuseLeft <= 0) {
+      st.explosion = {
+        x: carrier.x,
+        y: carrier.y,
+        timer: 1.0,
+        maxTimer: 1.0,
+      };
+      st.lastVictimName = carrier.name;
+      this.shakeIntensity = Math.max(this.shakeIntensity, 16);
+      this.spawnParticles(carrier.x, carrier.y, '#f97316', 26, 260);
+      this.spawnParticles(carrier.x, carrier.y, '#facc15', 16, 190);
+      this.pendingSounds.push('potatoBoom');
+      carrier.alive = false;
+      carrier.respawnTimer = 999;
+      st.carrierId = null;
+      this.bannerText = `BOOM! ${carrier.name}`;
+      this.bannerColor = '#ef4444';
+      this.bannerTimer = 2.0;
+
+      const remaining = this.players.filter((p) => p.alive);
+      if (remaining.length <= 1) {
+        this.finishFfaWinner(remaining[0]?.id ?? null, remaining[0]?.name ?? null);
+      } else {
+        st.resetTimer = 1.6;
+      }
+      return;
+    }
+
+    // Bot AI: carrier chases nearest victim; runners flee carrier!
+    for (const bot of alive) {
+      if (!bot.id.startsWith('bot_')) continue;
+      let moveX = 0;
+      let moveY = 0;
+      let lunge = false;
+      if (bot.id === carrier.id) {
+        let nearest: EntityPlayer | null = null;
+        let bestD = Infinity;
+        for (const t of alive) {
+          if (t.id === bot.id) continue;
+          const d = Math.hypot(t.x - bot.x, t.y - bot.y);
+          if (d < bestD) {
+            bestD = d;
+            nearest = t;
+          }
+        }
+        if (nearest) {
+          const dx = nearest.x - bot.x;
+          const dy = nearest.y - bot.y;
+          const d = Math.hypot(dx, dy) || 1;
+          moveX = dx / d;
+          moveY = dy / d;
+          if (d < 130 && bot.kickCooldown <= 0) lunge = true;
+        }
+      } else {
+        const dx = bot.x - carrier.x;
+        const dy = bot.y - carrier.y;
+        const d = Math.hypot(dx, dy) || 1;
+        moveX = dx / d;
+        moveY = dy / d;
+        // Gently steer away from corners/walls so bots don't get trapped
+        if (bot.x < 120) moveX += 0.9;
+        if (bot.x > this.world.width - 120) moveX -= 0.9;
+        if (bot.y < 120) moveY += 0.9;
+        if (bot.y > this.world.height - 120) moveY -= 0.9;
+        const len = Math.hypot(moveX, moveY) || 1;
+        moveX /= len;
+        moveY /= len;
+      }
+      this.setPlayerInput(bot.id, {
+        moveX,
+        moveY,
+        sprint: bot.id === carrier.id || Math.hypot(bot.x - carrier.x, bot.y - carrier.y) < 180,
+        actionJustPressed: lunge,
+        placeJustPressed: false,
+        interactJustPressed: false,
+        hotbarSlot: 1,
+      });
+    }
+  }
+
+  // ---------- 8. LOGO BATTLE / تحدّي الشعارات ----------
+  private initLogoBattleMode(): void {
+    const prompt = pickRandomLogoPrompt();
+    const submissions: Record<string, string> = {};
+    const scores: Record<string, number> = {};
+    const artistNames: Record<string, string> = {};
+    for (const p of this.players) {
+      p.alive = true;
+      p.team = 'ffa';
+      const sp = getTeamSpawn('LOGO_BATTLE', 'ffa', this.world);
+      p.x = sp.x;
+      p.y = sp.y;
+      p.vx = 0;
+      p.vy = 0;
+      submissions[p.id] = EMPTY_LOGO_GRID;
+      scores[p.id] = 0;
+      artistNames[p.id] = p.name;
+    }
+    this.logoBattleState = {
+      phase: 'drawing',
+      promptId: prompt.id,
+      promptNameAr: prompt.nameAr,
+      promptNameEn: prompt.nameEn,
+      promptCategory: prompt.category,
+      promptGrid: prompt.grid,
+      timeLeft: 180, // Exact 3 minutes drawing time
+      voteOrder: [],
+      voteIndex: 0,
+      submissions,
+      readyIds: [],
+      votes: {},
+      scores,
+      artistNames,
+    };
+    this.bannerText = prompt.nameAr;
+    this.bannerColor = '#ec4899';
+    this.bannerTimer = 2.6;
+  }
+
+  public submitLogoDrawing(playerId: string, rawGrid: string, markReady = false): boolean {
+    const lb = this.logoBattleState;
+    if (this.mode !== 'LOGO_BATTLE' || this.phase !== 'PLAYING' || !lb || lb.phase !== 'drawing') {
+      return false;
+    }
+    const clean = sanitizeLogoGrid(rawGrid);
+    lb.submissions[playerId] = clean;
+    const p = this.players.find((pl) => pl.id === playerId);
+    if (p) lb.artistNames[playerId] = p.name;
+    if (markReady && !lb.readyIds.includes(playerId)) {
+      lb.readyIds.push(playerId);
+      this.pendingSounds.push('pickup');
+    }
+    if (
+      this.players.length >= 2 &&
+      this.players.every((pl) => lb.readyIds.includes(pl.id))
+    ) {
+      this.enterLogoBattleVoting();
+    }
+    return true;
+  }
+
+  public submitLogoVote(voterId: string, targetId: string, rating: LogoVoteRating): boolean {
+    const lb = this.logoBattleState;
+    if (this.mode !== 'LOGO_BATTLE' || this.phase !== 'PLAYING' || !lb || lb.phase !== 'voting') {
+      return false;
+    }
+    if (!isValidLogoVoteRating(rating)) return false;
+    const activeArtistId = lb.voteOrder[lb.voteIndex];
+    if (!activeArtistId || activeArtistId !== targetId) return false;
+    // Prevent self-voting
+    if (voterId === targetId) return false;
+    if (!lb.votes[targetId]) lb.votes[targetId] = {};
+    lb.votes[targetId][voterId] = rating;
+    this.pendingSounds.push('hit');
+    this.recomputeLogoBattleScores();
+
+    // Speed up reveal once every eligible voter has rated the current drawing
+    const eligibleVoters = this.players.filter((p) => p.id !== activeArtistId);
+    const allVoted =
+      eligibleVoters.length > 0 &&
+      eligibleVoters.every((p) => lb.votes[activeArtistId]?.[p.id] !== undefined);
+    if (allVoted && lb.timeLeft > 1.8) {
+      lb.timeLeft = 1.8;
+    }
+    return true;
+  }
+
+  private recomputeLogoBattleScores(): void {
+    const lb = this.logoBattleState;
+    if (!lb) return;
+    const nextScores: Record<string, number> = {};
+    for (const artistId of lb.voteOrder) {
+      let sum = 0;
+      const artistVotes = lb.votes[artistId] || {};
+      for (const rating of Object.values(artistVotes)) {
+        sum += LOGO_VOTE_POINTS[rating] ?? 0;
+      }
+      nextScores[artistId] = sum;
+    }
+    lb.scores = nextScores;
+  }
+
+  private enterLogoBattleVoting(): void {
+    const lb = this.logoBattleState;
+    if (!lb || lb.phase !== 'drawing') return;
+    const order = this.players.map((p) => p.id);
+    if (order.length === 0) return;
+    for (const p of this.players) {
+      lb.artistNames[p.id] = p.name;
+      if (!lb.submissions[p.id]) lb.submissions[p.id] = EMPTY_LOGO_GRID;
+      if (!lb.votes[p.id]) lb.votes[p.id] = {};
+      if (lb.scores[p.id] === undefined) lb.scores[p.id] = 0;
+    }
+    // Shuffle showcase order fairly
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    lb.phase = 'voting';
+    lb.voteOrder = order;
+    lb.voteIndex = 0;
+    lb.timeLeft = 15;
+    this.pendingSounds.push('whistle');
+    const firstName = lb.artistNames[order[0]] || '';
+    this.bannerText = `تصويت · ${firstName}`;
+    this.bannerColor = '#f59e0b';
+    this.bannerTimer = 2.0;
+  }
+
+  private finishLogoBattleMatch(): void {
+    const lb = this.logoBattleState;
+    if (!lb) return;
+    this.recomputeLogoBattleScores();
+    lb.phase = 'results';
+    lb.timeLeft = 0;
+    const candidates = lb.voteOrder.length > 0 ? lb.voteOrder : this.players.map((p) => p.id);
+    let topId: string | null = null;
+    let topScore = -1;
+    for (const id of candidates) {
+      const sc = lb.scores[id] ?? 0;
+      if (sc > topScore) {
+        topScore = sc;
+        topId = id;
+      }
+    }
+    const topName =
+      (topId && (lb.artistNames[topId] || this.players.find((p) => p.id === topId)?.name)) || null;
+    this.finishFfaWinner(topId, topName);
+  }
+
+  private stepLogoBattleLogic(dt: number): void {
+    const lb = this.logoBattleState;
+    if (!lb || this.phase !== 'PLAYING') return;
+    lb.timeLeft = Math.max(0, lb.timeLeft - dt);
+    if (lb.phase === 'drawing') {
+      if (lb.timeLeft <= 0) {
+        this.enterLogoBattleVoting();
+      }
+      return;
+    }
+    if (lb.phase === 'voting') {
+      if (lb.timeLeft <= 0) {
+        lb.voteIndex += 1;
+        if (lb.voteIndex >= lb.voteOrder.length) {
+          this.finishLogoBattleMatch();
+        } else {
+          lb.timeLeft = 15;
+          const nextId = lb.voteOrder[lb.voteIndex];
+          const nextName = lb.artistNames[nextId] || '';
+          this.pendingSounds.push('countdownTick');
+          this.bannerText = `تصويت · ${nextName}`;
+          this.bannerColor = '#f59e0b';
+          this.bannerTimer = 1.8;
+        }
       }
     }
   }

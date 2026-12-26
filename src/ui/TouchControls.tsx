@@ -372,7 +372,11 @@ export function TouchControls({
               e.preventDefault();
               e.stopPropagation();
               const isInstant =
-                isVoidWorld || mode === 'AHLAM_ALASR' || mode === 'ROCKET_GHALABA';
+                isVoidWorld ||
+                mode === 'AHLAM_ALASR' ||
+                mode === 'ROCKET_GHALABA' ||
+                mode === 'SHROOM_RUSH' ||
+                mode === 'HOT_POTATO_SPORE';
               if (isInstant) {
                 inputManager.triggerAction();
               } else {
@@ -407,6 +411,14 @@ export function TouchControls({
               ? lang === 'ar'
                 ? 'دفعة'
                 : 'FLIP'
+              : mode === 'SHROOM_RUSH'
+              ? lang === 'ar'
+                ? 'انقضاض'
+                : 'DASH'
+              : mode === 'HOT_POTATO_SPORE'
+              ? lang === 'ar'
+                ? 'تمرير'
+                : 'TAG'
               : isVoidWorld
               ? t.attackBtn
               : t.kickBtn}

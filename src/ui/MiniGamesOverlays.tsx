@@ -379,3 +379,84 @@ export const AhlamAlAsrHud: React.FC<{ hud: HudSnapshot; lang: Language }> = ({ 
     </>
   );
 };
+
+// =========================================================================
+// 6. «سباق الفطر» (SHROOM_RUSH) — Compact Top Leaderboard & Bottom Legend
+// =========================================================================
+export const ShroomRushHud: React.FC<{ hud: HudSnapshot; lang: Language }> = ({ hud, lang }) => {
+  if (hud.mode !== 'SHROOM_RUSH' || hud.phase !== 'PLAYING') return null;
+  const target = hud.shroomRushState?.targetScore ?? 50;
+  return (
+    <>
+      <div
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        className="fixed top-[50px] left-1/2 -translate-x-1/2 z-20 pointer-events-none select-none max-w-[96vw]"
+      >
+        <div className="bg-[#11261a]/94 border-2 border-amber-400/70 rounded-xl px-3 py-1.5 flex items-center gap-2.5 shadow-xl">
+          <span className="font-mono-num text-xs sm:text-sm font-black text-amber-300 bg-black/40 px-2 py-0.5 rounded">
+            {fmtTime(hud.timeRemaining)}
+          </span>
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            {hud.scoreboardRows.map((r, i) => (
+              <span key={i} className="flex items-center gap-1 text-[11px] font-bold whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: r.color || '#facc15' }} />
+                <span className="text-white">{r.label}</span>
+                <span className="font-mono-num text-amber-300">{r.value}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        className="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none select-none"
+      >
+        <div className="bg-[#0d1f15]/92 border border-amber-400/50 rounded-full px-3.5 py-1 flex items-center gap-2.5 text-[11px] font-bold text-slate-100 shadow-lg whitespace-nowrap">
+          <span className="text-amber-300 font-mono-num">
+            🍄 {hud.humanMushrooms ?? 0}/{target}
+          </span>
+          <span className="hidden sm:inline text-slate-300">
+            {lang === 'ar'
+              ? '🔴+1 · 🔵+2 · 🟡+5 · 🟣-2 · Space لسرقة 2'
+              : '🔴+1 · 🔵+2 · 🟡+5 · 🟣-2 · Space Steal 2'}
+          </span>
+        </div>
+      </div>
+    </>
+  );
+};
+
+// =========================================================================
+// 7. «البطاطا الحارة» (HOT_POTATO_SPORE) — Fuse Timer & Alive Counter
+// =========================================================================
+export const HotPotatoHud: React.FC<{ hud: HudSnapshot; lang: Language }> = ({ hud, lang }) => {
+  if (hud.mode !== 'HOT_POTATO_SPORE' || hud.phase !== 'PLAYING') return null;
+  const st = hud.hotPotatoState;
+  const fuse = Math.max(0, Math.ceil(st?.fuseLeft ?? 0));
+  const urgent = fuse <= 3 && fuse > 0;
+  return (
+    <div
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      className="fixed top-[50px] left-1/2 -translate-x-1/2 z-20 pointer-events-none select-none"
+    >
+      <div
+        className={`border-2 rounded-xl px-4 py-1.5 flex items-center gap-3 shadow-xl ${
+          urgent
+            ? 'bg-red-900/95 border-yellow-300 animate-pulse'
+            : 'bg-[#2a120a]/94 border-orange-400/80'
+        }`}
+      >
+        <span className="text-sm sm:text-base font-black text-amber-200">
+          {lang === 'ar' ? `الجولة ${st?.round ?? 1}` : `RD ${st?.round ?? 1}`}
+        </span>
+        <span className="font-mono-num text-base sm:text-lg font-black text-white bg-black/45 px-2.5 py-0.5 rounded">
+          {st?.resetTimer && st.resetTimer > 0 ? '💥' : `🥔 ${fuse}s`}
+        </span>
+        <span className="text-xs font-bold text-orange-200 font-mono-num">
+          {hud.scoreboardRows[0]?.value ?? ''}
+        </span>
+      </div>
+    </div>
+  );
+};
+

@@ -9,6 +9,7 @@ import { GameSimulation, MODE_META } from './src/engine/gameSimulation.ts';
 import { VALID_EMOTE_IDS } from './src/engine/emotes.ts';
 import { VALID_CHEER_FLAG_IDS } from './src/engine/cheerFlags.ts';
 import { VALID_HAIR_STYLE_IDS, VALID_HAT_IDS, VALID_KIT_IDS } from './src/engine/kits.ts';
+import { isValidLogoVoteRating, sanitizeLogoGrid } from './src/engine/logoBattleBank.ts';
 import {
   BUILT_IN_RANKS,
   BUILT_IN_RANK_MAP,
@@ -1198,6 +1199,26 @@ class MultiplayerServer {
       return;
     }
 
+    if (type === 'logo_submit') {
+      if (!client.roomId) return;
+      const room = this.rooms.get(client.roomId);
+      if (!room || room.mode !== 'LOGO_BATTLE') return;
+      const grid = sanitizeLogoGrid(msg.grid);
+      const ready = Boolean(msg.ready);
+      room.sim.submitLogoDrawing(client.playerId, grid, ready);
+      return;
+    }
+
+    if (type === 'logo_vote') {
+      if (!client.roomId) return;
+      const room = this.rooms.get(client.roomId);
+      if (!room || room.mode !== 'LOGO_BATTLE') return;
+      const targetId = typeof msg.targetId === 'string' ? msg.targetId : '';
+      if (!targetId || !isValidLogoVoteRating(msg.rating)) return;
+      room.sim.submitLogoVote(client.playerId, targetId, msg.rating);
+      return;
+    }
+
     if (type === 'chat') {
       if (!client.roomId) return;
       const room = this.rooms.get(client.roomId);
@@ -1818,6 +1839,48 @@ class MultiplayerServer {
                 life: r1(pr.life),
                 angle: r2(pr.angle),
               })),
+            },
+          }
+        : {}),
+      ...(room.mode === 'SHROOM_RUSH' && sim.shroomRushState
+        ? {
+            shroomRushState: {
+              targetScore: sim.shroomRushState.targetScore,
+              scores: sim.shroomRushState.scores,
+              items: sim.shroomRushState.items.map((it) => ({
+                id: it.id,
+                x: r1(it.x),
+                y: r1(it.y),
+                kind: it.kind,
+                bobPhase: r2(it.bobPhase),
+              })),
+            },
+          }
+        : {}),
+      ...(room.mode === 'HOT_POTATO_SPORE' && sim.hotPotatoState
+        ? {
+            hotPotatoState: {
+              ...sim.hotPotatoState,
+              fuseLeft: r1(sim.hotPotatoState.fuseLeft),
+              passCooldown: r1(sim.hotPotatoState.passCooldown),
+              resetTimer: r1(sim.hotPotatoState.resetTimer),
+              explosion: sim.hotPotatoState.explosion
+                ? {
+                    ...sim.hotPotatoState.explosion,
+                    timer: r1(sim.hotPotatoState.explosion.timer),
+                  }
+                : null,
+            },
+          }
+        : {}),
+      ...(room.mode === 'LOGO_BATTLE' && sim.logoBattleState
+        ? {
+            logoBattleState: {
+              ...sim.logoBattleState,
+              timeLeft: r1(sim.logoBattleState.timeLeft),
+              // Keep opponents' drawings hidden until the voting showcase starts
+              submissions:
+                sim.logoBattleState.phase === 'drawing' ? {} : sim.logoBattleState.submissions,
             },
           }
         : {}),
